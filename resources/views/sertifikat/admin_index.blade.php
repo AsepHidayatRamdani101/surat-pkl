@@ -69,7 +69,7 @@
                                             <td>{{ $siswa->nama_siswa }}</td>
                                             <td>{{ $siswa->kelas->nama_kelas ?? '-' }}</td>
                                             <td>{{ $siswa->suratIzin->perusahaan->nama_perusahaan ?? '-' }}</td>
-                                            <td class="text-center"><a href="{{ route('sertifikat.admin.penilaian.edit', $siswa) }}" class="btn btn-xs btn-outline-warning"><i class="fas fa-star mr-1"></i>Input Nilai</a></td>
+                                            <td class="text-center"><a href="{{ route('penilaian-akhir.siswa.show', $siswa) }}" class="btn btn-xs btn-outline-warning"><i class="fas fa-star mr-1"></i>Lihat Nilai Otomatis</a></td>
                                             <td class="text-center">
                                                 <a href="{{ route('sertifikat.admin.pembekalan.cetak', $siswa->id) }}"
                                                     class="btn btn-xs btn-outline-primary" target="_blank">

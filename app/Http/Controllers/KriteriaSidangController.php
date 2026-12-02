@@ -49,6 +49,11 @@ class KriteriaSidangController extends Controller
         abort_unless(auth()->user()->role === 'panitia', 403);
 
         $kriteria = KriteriaSidang::findOrFail($id);
+        abort_if(
+            $kriteria->nilaiSidang()->exists(),
+            422,
+            'Kriteria yang sudah digunakan untuk penilaian tidak dapat diubah.'
+        );
         $data = $this->validateKriteria($request);
 
         $kriteria->update($data['kriteria']);
@@ -62,7 +67,14 @@ class KriteriaSidangController extends Controller
     {
         abort_unless(auth()->user()->role === 'panitia', 403);
 
-        KriteriaSidang::findOrFail($id)->delete();
+        $kriteria = KriteriaSidang::findOrFail($id);
+        abort_if(
+            $kriteria->nilaiSidang()->exists(),
+            422,
+            'Kriteria yang sudah digunakan untuk penilaian tidak dapat dihapus.'
+        );
+
+        $kriteria->delete();
 
         return response()->json(['success' => true]);
     }

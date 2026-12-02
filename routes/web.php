@@ -33,6 +33,9 @@ use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\SuratIzinOrtuController;
 use App\Http\Controllers\TempatPklController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\BimbinganController;
+use App\Http\Controllers\JurnalAssessmentController;
+use App\Http\Controllers\PklFinalGradeController;
 use App\Http\Controllers\MessageTemplateController;
 use Illuminate\Support\Facades\Route;
 
@@ -112,7 +115,39 @@ Route::get('/dashboard/panitia/top-guru/export-excel', [DashboardController::cla
 Route::get('/dashboard/panitia/top-guru/export-pdf', [DashboardController::class, 'exportTopGuruPanitiaPdf'])->middleware(['auth'])->name('dashboard.panitia.top-guru.export-pdf');
 
 Route::middleware('auth')->group(function () {
-    Route::view('/evaluasi/jurnal', 'evaluasi.penilaian_jurnal')->name('evaluasi.jurnal');
+    Route::get('/bimbingan', [BimbinganController::class, 'index'])->name('bimbingan.index');
+    Route::get('/bimbingan/riwayat', [BimbinganController::class, 'history'])->name('bimbingan.history');
+    Route::post('/bimbingan/slot', [BimbinganController::class, 'storeSlot'])->name('bimbingan.slot.store');
+    Route::post('/bimbingan/slot/{slot}/book', [BimbinganController::class, 'book'])->name('bimbingan.slot.book');
+    Route::get('/bimbingan/slot/{slot}/siswa', [BimbinganController::class, 'students'])->name('bimbingan.slot.students');
+    Route::get('/bimbingan/booking/{booking}/catatan/create', [BimbinganController::class, 'createLog'])->name('bimbingan.log.create');
+    Route::post('/bimbingan/booking/{booking}/catatan', [BimbinganController::class, 'storeLog'])->name('bimbingan.log.store');
+    Route::patch('/bimbingan/catatan/{log}/status', [BimbinganController::class, 'updateLogStatus'])->name('bimbingan.log.status');
+
+    Route::get('/jurnal', [JurnalAssessmentController::class, 'index'])->name('jurnal.index');
+    Route::post('/jurnal/siswa/kirim', [JurnalAssessmentController::class, 'studentSubmit'])->name('jurnal.student.submit');
+    Route::get('/jurnal/siswa/{siswa}/edit', [JurnalAssessmentController::class, 'edit'])->name('jurnal.edit');
+    Route::post('/jurnal/siswa/{siswa}', [JurnalAssessmentController::class, 'save'])->name('jurnal.save');
+    Route::post('/jurnal/siswa/{siswa}/approve', [JurnalAssessmentController::class, 'approve'])->name('jurnal.approve');
+    Route::get('/jurnal/admin/siswa/{siswa}', [JurnalAssessmentController::class, 'adminShow'])->name('jurnal.admin.show');
+    Route::get('/jurnal/admin/siswa/{siswa}/unlock', [JurnalAssessmentController::class, 'unlockForm'])->name('jurnal.unlock.form');
+    Route::post('/jurnal/admin/siswa/{siswa}/unlock', [JurnalAssessmentController::class, 'unlock'])->name('jurnal.unlock');
+    Route::get('/jurnal/export', [JurnalAssessmentController::class, 'export'])->name('jurnal.export');
+    Route::get('/jurnal/aspek', [JurnalAssessmentController::class, 'aspects'])->name('jurnal.aspects');
+    Route::post('/jurnal/aspek', [JurnalAssessmentController::class, 'aspectStore'])->name('jurnal.aspects.store');
+    Route::put('/jurnal/aspek/{aspect}', [JurnalAssessmentController::class, 'aspectUpdate'])->name('jurnal.aspects.update');
+    Route::delete('/jurnal/aspek/{aspect}', [JurnalAssessmentController::class, 'aspectDestroy'])->name('jurnal.aspects.destroy');
+
+    Route::get('/penilaian-akhir', [PklFinalGradeController::class, 'index'])->name('penilaian-akhir.index');
+    Route::post('/penilaian-akhir/konfigurasi', [PklFinalGradeController::class, 'storeConfig'])->name('penilaian-akhir.konfigurasi.store');
+    Route::post('/penilaian-akhir/preview', [PklFinalGradeController::class, 'preview'])->name('penilaian-akhir.preview');
+    Route::post('/penilaian-akhir/hitung-ulang', [PklFinalGradeController::class, 'recalculateAll'])->name('penilaian-akhir.hitung-ulang');
+    Route::get('/penilaian-akhir/siswa/{siswa}', [PklFinalGradeController::class, 'show'])->name('penilaian-akhir.siswa.show');
+    Route::post('/penilaian-akhir/siswa/{siswa}/hitung', [PklFinalGradeController::class, 'recalculateOne'])->name('penilaian-akhir.siswa.hitung');
+    Route::post('/penilaian-akhir/siswa/{siswa}/finalisasi', [PklFinalGradeController::class, 'finalize'])->name('penilaian-akhir.siswa.finalisasi');
+    Route::get('/penilaian-akhir/saya', [PklFinalGradeController::class, 'mine'])->name('penilaian-akhir.saya');
+
+    Route::get('/evaluasi/jurnal', [JurnalAssessmentController::class, 'index'])->name('evaluasi.jurnal');
     Route::view('/evaluasi/laporan-ppt', 'evaluasi.penilaian_laporan_ppt')->name('evaluasi.laporan-ppt');
 
     Route::get('/absensi-selfie', [AbsensiSelfiePklController::class, 'index'])->name('absensi-selfie.index');
@@ -137,6 +172,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/sidang/bimbingan', [JadwalSidangController::class, 'index'])->defaults('jenis', 'bimbingan')->name('sidang.bimbingan');
     Route::get('/sidang/jadwal/data', [JadwalSidangController::class, 'data'])->name('sidang.jadwal.data');
     Route::post('/sidang/jadwal', [JadwalSidangController::class, 'store'])->name('sidang.jadwal.store');
+    Route::post('/sidang/jadwal/sidang', [JadwalSidangController::class, 'storeSidang'])->name('sidang.jadwal.sidang.store');
+    Route::post('/sidang/jadwal/{jadwal}/batal', [JadwalSidangController::class, 'cancelSidang'])->name('sidang.jadwal.cancel');
     Route::post('/sidang/jadwal/generate', [JadwalSidangController::class, 'generate'])->name('sidang.jadwal.generate');
     Route::post('/sidang/jadwal/atur-sidang', [JadwalSidangController::class, 'aturSidang'])->name('sidang.jadwal.atur-sidang');
     Route::post('/sidang/jadwal/buka-kunci', [JadwalSidangController::class, 'bukaKunci'])->name('sidang.jadwal.buka-kunci');

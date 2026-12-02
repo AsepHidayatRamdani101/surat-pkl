@@ -625,6 +625,26 @@
                 });
             });
 
+            $(document).on('click', '.btnBatalSidang', function() {
+                const id = $(this).data('id');
+                Swal.fire({
+                    title: 'Batalkan jadwal sidang?',
+                    input: 'textarea',
+                    inputLabel: 'Alasan pembatalan',
+                    inputPlaceholder: 'Tuliskan alasan pembatalan...',
+                    inputValidator: value => !value || value.trim().length < 5 ? 'Alasan minimal 5 karakter.' : undefined,
+                    showCancelButton: true,
+                    confirmButtonText: 'Batalkan jadwal',
+                    cancelButtonText: 'Tutup',
+                    confirmButtonColor: '#dc3545',
+                }).then(result => {
+                    if (!result.isConfirmed) return;
+                    $.post(`{{ url('sidang/jadwal') }}/${id}/batal`, { alasan: result.value })
+                        .done(response => { table.ajax.reload(null, false); Swal.fire('Berhasil', response.message, 'success'); })
+                        .fail(xhr => Swal.fire('Gagal', xhr.responseJSON?.message || 'Jadwal tidak dapat dibatalkan.', 'error'));
+                });
+            });
+
             const selectedRows = () => $('.row-check:checked');
             const selectedJadwalIds = () => selectedRows().filter(function() { return Number($(this).data('terkunci')) !== 1; })
                 .map(function() { return $(this).data('id'); }).get().filter(Boolean);

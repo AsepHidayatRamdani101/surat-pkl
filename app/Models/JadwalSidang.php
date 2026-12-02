@@ -17,6 +17,7 @@ class JadwalSidang extends Model
 
     protected $fillable = [
         'siswa_id',
+        'pkl_period_id',
         'pembimbing_id',
         'ruangan_sidang_id',
         'jenis',
@@ -26,13 +27,25 @@ class JadwalSidang extends Model
         'jam_mulai',
         'jam_selesai',
         'catatan',
+        'status',
+        'active_slot_key',
+        'dibatalkan_at',
+        'dibatalkan_oleh',
+        'alasan_pembatalan',
+        'dibuat_oleh',
     ];
 
     protected $casts = [
         'tanggal' => 'date:Y-m-d',
         'terkunci' => 'boolean',
         'jeda_menit' => 'integer',
+        'dibatalkan_at' => 'datetime',
     ];
+
+    public function isDibatalkan(): bool
+    {
+        return $this->status === 'dibatalkan';
+    }
 
     public function siswa()
     {
@@ -47,5 +60,20 @@ class JadwalSidang extends Model
     public function ruangan()
     {
         return $this->belongsTo(RuanganSidang::class, 'ruangan_sidang_id');
+    }
+
+    public function period()
+    {
+        return $this->belongsTo(PklPeriod::class, 'pkl_period_id');
+    }
+
+    public function result()
+    {
+        return $this->hasOne(SidangResult::class, 'jadwal_sidang_id');
+    }
+
+    public function auditLogs()
+    {
+        return $this->hasMany(SidangAuditLog::class, 'jadwal_sidang_id');
     }
 }

@@ -41,4 +41,24 @@ class Siswa extends Model
     {
         return $this->hasMany(JadwalSidang::class, 'siswa_id');
     }
+
+    public function bimbinganBookings()
+    {
+        return $this->hasMany(BimbinganBooking::class);
+    }
+
+    public function jurnalScores()
+    {
+        return $this->hasMany(JurnalScore::class);
+    }
+
+    public function jurnalAspectScores()
+    {
+        return $this->hasMany(JurnalAspectScore::class);
+    }
+
+    public function sidangResults()
+    {
+        return $this->hasMany(SidangResult::class);
+    }
 }

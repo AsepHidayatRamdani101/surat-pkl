@@ -345,6 +345,28 @@ return [
             ],
         ],
         [
+            'text' => 'Bimbingan PKL',
+            'icon' => 'fas fa-comments',
+            'can' => 'panitia',
+            'submenu' => [
+                ['text' => 'Monitoring Jadwal', 'url' => 'bimbingan', 'icon' => 'fas fa-calendar-alt'],
+                ['text' => 'Riwayat Bimbingan', 'url' => 'bimbingan/riwayat', 'icon' => 'fas fa-history'],
+            ],
+        ],
+        [
+            'text' => 'Penilaian Jurnal',
+            'url' => 'jurnal',
+            'icon' => 'fas fa-book-reader',
+            'can' => 'panitia',
+        ],
+        ['text' => 'Master Aspek Jurnal', 'url' => 'jurnal/aspek', 'icon' => 'fas fa-list-check', 'can' => 'panitia'],
+        [
+            'text' => 'Nilai Akhir PKL',
+            'url' => 'penilaian-akhir',
+            'icon' => 'fas fa-award',
+            'can' => 'panitia',
+        ],
+        [
             'text' => 'Manajemen',
             'icon' => 'fas fa-cogs',
             'can'  => 'panitia',
@@ -578,6 +600,21 @@ return [
                 ['text' => 'Nilai Sidang', 'url' => 'sidang/nilai', 'icon' => 'fas fa-star'],
             ],
         ],
+        [
+            'text' => 'Bimbingan PKL',
+            'icon' => 'fas fa-comments',
+            'can' => 'pembimbing',
+            'submenu' => [
+                ['text' => 'Jadwal Bimbingan', 'url' => 'bimbingan', 'icon' => 'fas fa-calendar-alt'],
+                ['text' => 'Riwayat Bimbingan', 'url' => 'bimbingan/riwayat', 'icon' => 'fas fa-history'],
+            ],
+        ],
+        [
+            'text' => 'Penilaian Jurnal',
+            'url' => 'jurnal',
+            'icon' => 'fas fa-book-reader',
+            'can' => 'pembimbing',
+        ],
 
         [
             'text' => 'Dashboard',
@@ -624,6 +661,27 @@ return [
                 ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
                 ['text' => 'Penilaian Sidang', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-star'],
             ],
+        ],
+        [
+            'text' => 'Bimbingan PKL',
+            'icon' => 'fas fa-comments',
+            'can' => 'siswa',
+            'submenu' => [
+                ['text' => 'Pilih Jadwal', 'url' => 'bimbingan', 'icon' => 'fas fa-calendar-alt'],
+                ['text' => 'Riwayat Bimbingan', 'url' => 'bimbingan/riwayat', 'icon' => 'fas fa-history'],
+            ],
+        ],
+        [
+            'text' => 'Nilai Jurnal PKL',
+            'url' => 'jurnal',
+            'icon' => 'fas fa-book-reader',
+            'can' => 'siswa',
+        ],
+        [
+            'text' => 'Nilai Akhir PKL',
+            'url' => 'penilaian-akhir/saya',
+            'icon' => 'fas fa-award',
+            'can' => 'siswa',
         ],
 
         [

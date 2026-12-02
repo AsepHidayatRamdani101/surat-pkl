@@ -14,9 +14,12 @@ use App\Models\SertifikatFont;
 use App\Models\SertifikatAspek;
 use App\Models\SertifikatPenilaian;
 use App\Models\Siswa;
+use App\Services\SidangAssessmentCalculator;
+use App\Support\SidangAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class SidangController extends Controller
 {
@@ -98,7 +101,8 @@ class SidangController extends Controller
                         $kelompokQuery->where('kelompok_bimbingan.pembimbing_id', $pembimbingId)
                             ->orWhereHas('pembimbings', fn ($q) => $q->where('pembimbings.id', $pembimbingId));
                     });
-                })->orWhereHas('jadwalSidangPembimbing', fn ($q) => $q->where('pembimbing_id', $pembimbingId));
+                })->orWhereHas('pembimbingBimbingan', fn ($q) => $q->where('pembimbings.id', $pembimbingId))
+                    ->orWhereHas('jadwalSidangPembimbing', fn ($q) => $q->where('pembimbing_id', $pembimbingId));
             });
         }
 
@@ -128,7 +132,7 @@ class SidangController extends Controller
                 'nilai' => $nilaiSiswa->mapWithKeys(fn ($item) => [
                     $item->kriteria_sidang_id => ['nilai' => (float) $item->nilai, 'catatan' => $item->catatan],
                 ]),
-                'nilai_akhir' => $this->hitungNilaiAkhir($nilaiSiswa),
+                'nilai_akhir' => $this->assessmentCalculator()->calculate($nilaiSiswa),
                 'sertifikat' => $sertifikat->has($siswa->id),
             ];
         });
@@ -150,19 +154,41 @@ class SidangController extends Controller
 
         $pembimbingId = auth()->user()->role === 'pembimbing' ? $this->pembimbingId() : null;
 
-        foreach ($data['nilai'] as $item) {
-            NilaiSidang::updateOrCreate(
-                [
-                    'siswa_id' => $data['siswa_id'],
-                    'kriteria_sidang_id' => $item['kriteria_sidang_id'],
-                ],
-                [
-                    'pembimbing_id' => $pembimbingId,
-                    'nilai' => $item['nilai'],
-                    'catatan' => $item['catatan'] ?? null,
-                ]
+        if ($pembimbingId !== null) {
+            abort_unless(
+                SidangAccess::pembimbingCanAccessSiswa($pembimbingId, (int) $data['siswa_id']),
+                403,
+                'Anda tidak memiliki akses untuk menilai siswa tersebut.'
             );
         }
+
+        $criteria = KriteriaSidang::whereIn(
+            'id',
+            collect($data['nilai'])->pluck('kriteria_sidang_id')->unique()
+        )->get()->keyBy('id');
+
+        DB::transaction(function () use ($data, $pembimbingId, $criteria) {
+            foreach ($data['nilai'] as $item) {
+                $criterion = $criteria->get((int) $item['kriteria_sidang_id']);
+                $nilai = NilaiSidang::firstOrNew([
+                    'siswa_id' => $data['siswa_id'],
+                    'kriteria_sidang_id' => $item['kriteria_sidang_id'],
+                ]);
+
+                // Preserve the original rubric used for an existing assessment.
+                // A deliberate re-assessment can still be represented by a new period later.
+                if ($nilai->nama_kriteria_snapshot === null) {
+                    $nilai->nama_kriteria_snapshot = $criterion?->nama_kriteria;
+                }
+                if ($nilai->bobot_snapshot === null) {
+                    $nilai->bobot_snapshot = $criterion?->bobot;
+                }
+                $nilai->pembimbing_id = $pembimbingId;
+                $nilai->nilai = $item['nilai'];
+                $nilai->catatan = $item['catatan'] ?? null;
+                $nilai->save();
+            }
+        });
 
         return response()->json(['success' => true]);
     }
@@ -177,7 +203,7 @@ class SidangController extends Controller
         $kriteria = KriteriaSidang::with('rubriks')->orderBy('urutan')->orderBy('id')->get();
         $nilai = NilaiSidang::where('siswa_id', $siswa->id)->get()->keyBy('kriteria_sidang_id');
         $sertifikat = SertifikatSidang::where('siswa_id', $siswa->id)->first();
-        $nilaiAkhir = $this->hitungNilaiAkhir($nilai->values());
+        $nilaiAkhir = $this->assessmentCalculator()->calculate($nilai->values());
 
         return view('sidang.nilai.index', [
             'siswa' => $siswa,
@@ -211,29 +237,32 @@ class SidangController extends Controller
         $berhasil = 0;
         $dilewati = [];
 
-        foreach ($data['siswa_ids'] as $siswaId) {
-            $nilai = NilaiSidang::where('siswa_id', $siswaId)->get();
+        DB::transaction(function () use ($data, $totalKriteria, &$berhasil, &$dilewati) {
+            foreach ($data['siswa_ids'] as $siswaId) {
+                $siswa = Siswa::findOrFail($siswaId);
+                $nilai = NilaiSidang::where('siswa_id', $siswaId)->lockForUpdate()->get();
 
-            if ($nilai->count() < $totalKriteria) {
-                $dilewati[] = Siswa::find($siswaId)->nama_siswa
-                    . ' (' . $nilai->count() . '/' . $totalKriteria . ' kriteria dinilai)';
-                continue;
+                if ($nilai->count() < $totalKriteria) {
+                    $dilewati[] = $siswa->nama_siswa
+                        . ' (' . $nilai->count() . '/' . $totalKriteria . ' kriteria dinilai)';
+                    continue;
+                }
+
+                $nilaiAkhir = $this->assessmentCalculator()->calculate($nilai);
+
+                SertifikatSidang::updateOrCreate(
+                    ['siswa_id' => $siswaId],
+                    [
+                        'nomor_sertifikat' => 'SSD/' . $siswa->nis . '/' . now()->format('Y'),
+                        'nilai_akhir' => $nilaiAkhir,
+                        'predikat' => $this->predikat($nilaiAkhir),
+                        'generated_at' => now(),
+                        'generated_by' => auth()->id(),
+                    ]
+                );
+                $berhasil++;
             }
-
-            $nilaiAkhir = $this->hitungNilaiAkhir($nilai);
-
-            SertifikatSidang::updateOrCreate(
-                ['siswa_id' => $siswaId],
-                [
-                    'nomor_sertifikat' => 'SSD/' . Siswa::find($siswaId)->nis . '/' . now()->format('Y'),
-                    'nilai_akhir' => $nilaiAkhir,
-                    'predikat' => $this->predikat($nilaiAkhir),
-                    'generated_at' => now(),
-                    'generated_by' => auth()->id(),
-                ]
-            );
-            $berhasil++;
-        }
+        });
 
         $pesan = "Berhasil generate {$berhasil} sertifikat.";
         if ($dilewati) {
@@ -269,6 +298,14 @@ class SidangController extends Controller
             abort_unless(in_array($user->role, ['panitia', 'pembimbing'], true), 403);
             abort_if(!$siswaId, 404);
             $siswa = Siswa::findOrFail($siswaId);
+
+            if ($user->role === 'pembimbing') {
+                abort_unless(
+                    SidangAccess::pembimbingCanAccessSiswa($this->pembimbingId(), (int) $siswa->id),
+                    403,
+                    'Anda tidak memiliki akses ke sertifikat siswa tersebut.'
+                );
+            }
         }
 
         $siswa->load('kelas.jurusan');
@@ -277,11 +314,20 @@ class SidangController extends Controller
         $kriteria = KriteriaSidang::orderBy('urutan')->orderBy('id')->get();
         $nilai = NilaiSidang::where('siswa_id', $siswa->id)->get()->keyBy('kriteria_sidang_id');
 
-        $rincian = $kriteria->map(fn ($item) => [
-            'nama' => $item->nama_kriteria,
-            'bobot' => $item->bobot,
-            'nilai' => $nilai->has($item->id) ? (float) $nilai[$item->id]->nilai : null,
-        ]);
+        $rincian = $kriteria->map(function ($item) use ($nilai) {
+            $nilaiItem = $nilai->get($item->id);
+
+            return [
+                'nama' => $nilaiItem?->nama_kriteria_snapshot ?? $item->nama_kriteria,
+                'bobot' => $nilaiItem?->bobot_snapshot ?? $item->bobot,
+                'nilai' => $nilaiItem ? (float) $nilaiItem->nilai : null,
+            ];
+        })->concat($nilai->filter(fn ($item) => !$kriteria->contains('id', $item->kriteria_sidang_id))
+            ->map(fn ($item) => [
+                'nama' => $item->nama_kriteria_snapshot ?? 'Kriteria dihapus',
+                'bobot' => $item->bobot_snapshot ?? 0,
+                'nilai' => (float) $item->nilai,
+            ]))->values();
 
         $sekolah = Sekolah::latest('id')->first();
         $sertifikatSetting = SertifikatSetting::current();
@@ -321,42 +367,14 @@ class SidangController extends Controller
 
     // ===== Helpers =====
 
-    private function hitungNilaiAkhir($nilaiCollection): ?float
+    private function assessmentCalculator(): SidangAssessmentCalculator
     {
-        if ($nilaiCollection->isEmpty()) {
-            return null;
-        }
-
-        $kriteria = KriteriaSidang::whereIn('id', $nilaiCollection->pluck('kriteria_sidang_id'))
-            ->get()
-            ->keyBy('id');
-
-        $totalBobot = 0;
-        $jumlah = 0;
-        foreach ($nilaiCollection as $item) {
-            $bobot = (int) optional($kriteria->get($item->kriteria_sidang_id))->bobot ?: 0;
-            if ($bobot <= 0) {
-                continue;
-            }
-            $jumlah += (float) $item->nilai * $bobot;
-            $totalBobot += $bobot;
-        }
-
-        if ($totalBobot === 0) {
-            return round((float) $nilaiCollection->avg('nilai'), 2);
-        }
-
-        return round($jumlah / $totalBobot, 2);
+        return app(SidangAssessmentCalculator::class);
     }
 
     private function predikat(float $nilai): string
     {
-        return match (true) {
-            $nilai >= 90 => 'Sangat Baik (A)',
-            $nilai >= 80 => 'Baik (B)',
-            $nilai >= 70 => 'Cukup (C)',
-            default => 'Perlu Bimbingan (D)',
-        };
+        return $this->assessmentCalculator()->predicate($nilai);
     }
 
     private function currentSiswa(): Siswa

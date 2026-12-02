@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\Siswa;
+use App\Models\NilaiSidang;
+use App\Services\SidangAssessmentCalculator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -52,16 +54,15 @@ class RekapNilaiSiswa
             ->groupBy('siswa_id')
             ->pluck('rata', 'siswa_id');
 
-        $bobot = DB::table('kriteria_sidangs')->pluck('bobot', 'id');
-        $sidang = DB::table('nilai_sidangs')
+        $sidang = NilaiSidang::query()
             ->whereIn('siswa_id', $ids)
-            ->get(['siswa_id', 'kriteria_sidang_id', 'nilai'])
+            ->get()
             ->groupBy('siswa_id');
 
-        return $siswa->map(function ($item) use ($absensi, $tugas, $sikap, $praktik, $sidang, $bobot) {
+        return $siswa->map(function ($item) use ($absensi, $tugas, $sikap, $praktik, $sidang) {
             $status = ($absensi->get($item->id) ?? collect())->pluck('total', 'status');
             $nilaiTugas = $tugas->get($item->id);
-            $nilaiSidang = $this->nilaiSidang($sidang->get($item->id), $bobot);
+            $nilaiSidang = $this->nilaiSidang($sidang->get($item->id));
 
             return [
                 'nis' => $item->nis,
@@ -92,34 +93,17 @@ class RekapNilaiSiswa
         return self::LABEL_SIKAP[(int) round($skor)] ?? null;
     }
 
-    // Rumus sama dengan SidangController::hitungNilaiAkhir (rata-rata berbobot).
-    private function nilaiSidang(?Collection $rows, Collection $bobot): ?float
+    private function nilaiSidang(?Collection $rows): ?float
     {
         if (!$rows || $rows->isEmpty()) {
             return null;
         }
 
-        $jumlah = 0;
-        $totalBobot = 0;
-        foreach ($rows as $row) {
-            $b = (int) ($bobot[$row->kriteria_sidang_id] ?? 0);
-            if ($b <= 0) {
-                continue;
-            }
-            $jumlah += (float) $row->nilai * $b;
-            $totalBobot += $b;
-        }
-
-        return $totalBobot === 0 ? round((float) $rows->avg('nilai'), 2) : round($jumlah / $totalBobot, 2);
+        return app(SidangAssessmentCalculator::class)->calculate($rows);
     }
 
     private function predikat(float $nilai): string
     {
-        return match (true) {
-            $nilai >= 90 => 'Sangat Baik (A)',
-            $nilai >= 80 => 'Baik (B)',
-            $nilai >= 70 => 'Cukup (C)',
-            default => 'Perlu Bimbingan (D)',
-        };
+        return app(SidangAssessmentCalculator::class)->predicate($nilai);
     }
 }

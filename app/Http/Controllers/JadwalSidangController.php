@@ -8,6 +8,7 @@ use App\Models\RuanganSidang;
 use App\Models\Siswa;
 use App\Support\JamKerjaSidang;
 use App\Support\RoleRegistry;
+use App\Services\SidangScheduleService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -17,6 +18,8 @@ use Yajra\DataTables\Facades\DataTables;
 
 class JadwalSidangController extends Controller
 {
+    public function __construct(private SidangScheduleService $scheduleService) {}
+
     public function index(Request $request)
     {
         $role = auth()->user()->role;
@@ -108,8 +111,9 @@ class JadwalSidangController extends Controller
                         'tanggal' => $jadwal?->tanggal,
                         'jam_mulai' => $jadwal?->jam_mulai,
                         'jam_selesai' => $jadwal?->jam_selesai,
-                        'catatan' => $jadwal?->catatan,
-                        'terkunci' => (bool) ($jadwal?->terkunci),
+                         'catatan' => $jadwal?->catatan,
+                         'terkunci' => (bool) ($jadwal?->terkunci),
+                         'status' => $jadwal?->status ?? 'terjadwal',
                     ];
                 });
             });
@@ -151,12 +155,22 @@ class JadwalSidangController extends Controller
                 ? $item->tanggal->locale('id')->translatedFormat('d F Y')
                 : '-')
             ->addColumn('jam', fn ($item) => $item->jam_mulai ? substr($item->jam_mulai, 0, 5) . ' - ' . substr($item->jam_selesai, 0, 5) : '-')
-            ->addColumn('status_jadwal', fn ($item) => $item->terkunci
+            ->addColumn('status_jadwal', fn ($item) => $item->status === 'dibatalkan'
+                ? '<span class="badge badge-danger">Dibatalkan</span>'
+                : ($item->terkunci
                 ? '<span class="badge badge-success">Terkunci</span>'
-                : '<span class="badge badge-secondary">Terbuka</span>')
+                : '<span class="badge badge-secondary">Terbuka</span>'))
             ->addColumn('aksi', function ($item) use ($user) {
                 if (!in_array($user->role, ['panitia', 'pembimbing'], true)) {
                     return '';
+                }
+
+                if ($item->status === 'dibatalkan') {
+                    return '<span class="text-muted">-</span>';
+                }
+
+                if ($item->jenis === 'sidang' && $item->id && in_array($user->role, ['panitia', 'pembimbing'], true)) {
+                    return '<button type="button" class="btn btn-outline-danger btn-sm btnBatalSidang" title="Batalkan jadwal" data-id="' . $item->id . '"><i class="fas fa-calendar-times"></i></button>';
                 }
 
                 if ($item->terkunci) {
@@ -212,6 +226,9 @@ class JadwalSidangController extends Controller
     public function store(Request $request)
     {
         if (auth()->user()->role === 'pembimbing') {
+            if ($request->input('jenis') === 'sidang' && !$request->boolean('bulk')) {
+                return $this->storeSidang($request);
+            }
             return $this->storeByPembimbing($request);
         }
 
@@ -239,6 +256,35 @@ class JadwalSidangController extends Controller
         }
         JadwalSidang::updateOrCreate(['siswa_id' => $data['siswa_id'], 'jenis' => $data['jenis']], $data);
         return response()->json(['success' => true]);
+    }
+
+    public function storeSidang(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'pembimbing', 403);
+        $data = $request->validate([
+            'siswa_id' => ['required', 'exists:siswa,id'],
+            'jadwal_id' => ['nullable', 'integer', 'exists:jadwal_sidangs,id'],
+            'ruangan_sidang_id' => ['required', 'exists:ruangan_sidangs,id'],
+            'tanggal' => ['required', 'date', 'after_or_equal:today'],
+            'jam_mulai' => ['required', 'date_format:H:i'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $pembimbingId = $this->pembimbingId();
+        abort_unless($this->siswaBimbinganIds($pembimbingId)->contains((int) $data['siswa_id']), 403, 'Siswa bukan siswa bimbingan Anda.');
+        if (!empty($data['jadwal_id'])) {
+            abort_unless(JadwalSidang::whereKey($data['jadwal_id'])->where('pembimbing_id', $pembimbingId)->where('jenis', 'sidang')->exists(), 403);
+        }
+        $schedule = $this->scheduleService->save($data, $pembimbingId, auth()->id(), $data['jadwal_id'] ?? null);
+        return response()->json(['success' => true, 'message' => 'Jadwal sidang berhasil disimpan.', 'id' => $schedule->id]);
+    }
+
+    public function cancelSidang(Request $request, JadwalSidang $jadwal)
+    {
+        abort_unless(in_array(auth()->user()->role, ['panitia', 'pembimbing'], true), 403);
+        if (auth()->user()->role === 'pembimbing') abort_unless((int) $jadwal->pembimbing_id === $this->pembimbingId(), 403);
+        $data = $request->validate(['alasan' => ['required', 'string', 'min:5', 'max:2000']]);
+        $this->scheduleService->cancel($jadwal, auth()->id(), $data['alasan']);
+        return response()->json(['success' => true, 'message' => 'Jadwal sidang dibatalkan. Slot kembali tersedia.']);
     }
 
     public function update(Request $request, $id)

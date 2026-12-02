@@ -39,9 +39,11 @@
             : ($nipPembimbing ?? null)),
     ];
     $aspekHeader = $isPembekalan ? 'Aspek Penilaian Kegiatan Pembekalan' : 'Aspek Penilaian';
-    $hasTotalNilai = $rows->contains(fn ($row) => is_numeric($row['nilai'] ?? null));
-    $totalNilai = $rows->sum(fn ($row) => is_numeric($row['nilai'] ?? null) ? (float) $row['nilai'] : 0);
-    $totalNilai = fmod($totalNilai, 1) === 0.0 ? (int) $totalNilai : round($totalNilai, 2);
+    $hasTotalNilai = isset($sertifikatSidang) && is_numeric($sertifikatSidang->nilai_akhir ?? null);
+    $totalNilai = $hasTotalNilai ? (float) $sertifikatSidang->nilai_akhir : null;
+    if ($totalNilai !== null) {
+        $totalNilai = fmod($totalNilai, 1) === 0.0 ? (int) $totalNilai : round($totalNilai, 2);
+    }
 @endphp
 <style>
     .certificate-back {

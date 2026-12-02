@@ -10,9 +10,14 @@ use App\Models\Siswa;
 use App\Models\TempatPkl;
 use App\Models\SertifikatAspek;
 use App\Models\SertifikatPenilaian;
+use App\Models\PklPeriod;
+use App\Models\SidangAuditLog;
+use App\Models\SidangResult;
+use App\Services\PklFinalGradeService;
 use App\Services\PembagianWilayahService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -181,25 +186,35 @@ class SertifikatController extends Controller
             'nilai' => ['nullable', 'array'],
             'nilai.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
-        foreach ($aspekIds as $aspekId) {
-            $nilai = $data['nilai'][$aspekId] ?? null;
-            SertifikatPenilaian::updateOrCreate(
-                ['siswa_id' => $siswa->id, 'sertifikat_aspek_id' => $aspekId],
-                ['nilai' => $nilai, 'predikat' => $this->predikatSertifikat($nilai)]
-            );
-        }
-        return back()->with('success', 'Penilaian sertifikat berhasil disimpan.');
-    }
+        $existing = SertifikatPenilaian::where('siswa_id', $siswa->id)
+            ->whereIn('sertifikat_aspek_id', $aspekIds)
+            ->get()
+            ->keyBy('sertifikat_aspek_id');
+        $period = PklPeriod::where('status', 'aktif')->latest('mulai')->first();
+        $result = $period ? SidangResult::where('pkl_period_id', $period->id)->where('siswa_id', $siswa->id)->first() : null;
+        $gradeService = app(PklFinalGradeService::class);
 
-    private function predikatSertifikat($nilai): ?string
-    {
-        if ($nilai === null || $nilai === '') return null;
-        return match (true) {
-            $nilai >= 90 => 'Sangat Baik',
-            $nilai >= 80 => 'Baik',
-            $nilai >= 70 => 'Cukup',
-            default => 'Perlu Bimbingan',
-        };
+        DB::transaction(function () use ($aspekIds, $data, $siswa, $existing, $period, $result, $gradeService) {
+            foreach ($aspekIds as $aspekId) {
+                $nilai = $data['nilai'][$aspekId] ?? null;
+                $nilai = $nilai === null || $nilai === '' ? null : (float) $nilai;
+                SertifikatPenilaian::updateOrCreate(
+                    ['siswa_id' => $siswa->id, 'sertifikat_aspek_id' => $aspekId],
+                    ['nilai' => $nilai, 'predikat' => $nilai !== null ? $gradeService->predicate($nilai) : null]
+                );
+            }
+
+            SidangAuditLog::create([
+                'pkl_period_id' => $period?->id,
+                'sidang_result_id' => $result?->id,
+                'actor_id' => auth()->id(),
+                'aksi' => 'ubah_aspek_sertifikat',
+                'sebelum' => $aspekIds->mapWithKeys(fn ($id) => [$id => $existing->get($id)?->nilai])->all(),
+                'sesudah' => $aspekIds->mapWithKeys(fn ($id) => [$id => $data['nilai'][$id] ?? null])->all(),
+                'alasan' => null,
+            ]);
+        });
+        return back()->with('success', 'Penilaian sertifikat berhasil disimpan.');
     }
 
     public function adminCetakPembekalan(Siswa $siswa)

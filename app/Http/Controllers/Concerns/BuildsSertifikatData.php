@@ -7,14 +7,14 @@ use App\Models\NilaiSikapPembekalan;
 use App\Models\Pembimbing_perusahaan;
 use App\Models\Sekolah;
 use App\Models\SertifikatSidang;
+use App\Models\SidangResult;
 use App\Models\Siswa;
 use App\Models\SertifikatSetting;
 use App\Models\SertifikatFont;
-use App\Models\SertifikatAspek;
-use App\Models\SertifikatPenilaian;
 use App\Models\TempatPkl;
 use App\Models\TugasPembekalan;
 use App\Services\WilayahIndonesiaService;
+use App\Services\PklFinalGradeService;
 use Carbon\Carbon;
 
 trait BuildsSertifikatData
@@ -184,7 +184,7 @@ trait BuildsSertifikatData
             $durasi = $durasi !== '' ? $durasi : '1 hari';
         }
 
-        $sertifikatSidang = SertifikatSidang::where('siswa_id', $siswa->id)->first();
+        $sertifikatSidang = $this->sertifikatNilaiAkhir($siswa);
 
         return array_merge([
             'siswa' => $siswa,
@@ -276,20 +276,16 @@ trait BuildsSertifikatData
             ];
         }
 
-        $jurusanId = $siswa->kelas?->jurusan_id;
-        $aspeks = SertifikatAspek::where('jurusan_id', $jurusanId)->orderBy('urutan')->orderBy('id')->get();
-        $nilai = SertifikatPenilaian::where('siswa_id', $siswa->id)->get()->keyBy('sertifikat_aspek_id');
-        $sertifikatSidang = SertifikatSidang::where('siswa_id', $siswa->id)->first();
-
-        $assessmentRows = $aspeks->map(fn ($aspek) => [
-            'aspek' => $aspek->nama_aspek,
-            'nilai' => $nilai->get($aspek->id)?->nilai,
-            'predikat' => $nilai->get($aspek->id)?->predikat,
-        ])->push([
-            'aspek' => 'Sidang PKL',
-            'nilai' => $sertifikatSidang?->nilai_akhir,
-            'predikat' => $sertifikatSidang?->predikat,
-        ]);
+        $hasilAkhir = SidangResult::where('siswa_id', $siswa->id)
+            ->where('status', 'final')
+            ->latest('difinalisasi_at')
+            ->first();
+        $sertifikatSidang = $this->sertifikatNilaiAkhir($siswa, $hasilAkhir);
+        $gradeService = app(PklFinalGradeService::class);
+        $period = $gradeService->activePeriod();
+        $sidang = $gradeService->sidangComponent($siswa);
+        $assessmentRows = $gradeService
+            ->certificateAssessmentRows($siswa, $period, $hasilAkhir?->nilai_sidang ?? $sidang['nilai_sidang'])['rows'];
 
         return [
             'certificateType' => 'pelaksanaan',
@@ -297,6 +293,30 @@ trait BuildsSertifikatData
             'backDesignLayout' => $setting->backLayout(),
             'assessmentRows' => $assessmentRows,
         ];
+    }
+
+    private function sertifikatNilaiAkhir(Siswa $siswa, ?SidangResult $hasilAkhir = null): ?SertifikatSidang
+    {
+        $sertifikat = SertifikatSidang::where('siswa_id', $siswa->id)->first();
+        $hasilAkhir ??= SidangResult::where('siswa_id', $siswa->id)
+            ->where('status', 'final')
+            ->latest('difinalisasi_at')
+            ->first();
+
+        if (!$hasilAkhir || $hasilAkhir->nilai_akhir === null) {
+            // Nilai sidang lama tidak boleh tampil sebagai Nilai Akhir PKL.
+            // Sertifikat baru berisi nilai setelah hasil akhir PKL difinalisasi.
+            return null;
+        }
+
+        // Data final selalu menjadi sumber utama. Model sementara ini juga
+        // membuat sertifikat lama langsung membaca NA tanpa perlu generate ulang.
+        $sertifikat ??= new SertifikatSidang(['siswa_id' => $siswa->id]);
+        $sertifikat->nilai_akhir = (float) $hasilAkhir->nilai_akhir;
+        $sertifikat->predikat = app(\App\Services\SidangAssessmentCalculator::class)
+            ->predicate((float) $hasilAkhir->nilai_akhir);
+
+        return $sertifikat;
     }
 
     private function currentSertifikatSetting(): SertifikatSetting

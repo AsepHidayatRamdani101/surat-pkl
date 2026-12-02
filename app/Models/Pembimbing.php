@@ -68,4 +68,14 @@ class Pembimbing extends Model
     {
         return $this->hasMany(AbsensiPembekalan::class, 'pembimbing_id');
     }
+
+    public function bimbinganSlots()
+    {
+        return $this->hasMany(BimbinganSlot::class);
+    }
+
+    public function jurnalScores()
+    {
+        return $this->hasMany(JurnalScore::class);
+    }
 }

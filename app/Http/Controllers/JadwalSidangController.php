@@ -402,6 +402,7 @@ class JadwalSidangController extends Controller
         $data = $request->validate([
             'jenis' => ['required', Rule::in(['bimbingan', 'sidang'])],
             'tanggal_mulai' => 'required|date|after_or_equal:today',
+            'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
             'durasi_menit' => 'required|integer|min:10|max:240',
@@ -427,6 +428,7 @@ class JadwalSidangController extends Controller
         $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
         $ruanganIds = collect($data['ruangan_ids'] ?? [null])->map(fn ($id) => $id ? (int) $id : null)->values();
         $tanggalAwal = Carbon::parse($data['tanggal_mulai'])->startOfDay();
+        $tanggalAkhir = Carbon::parse($data['tanggal_selesai'])->startOfDay();
         $jamMulaiHari = $data['jam_mulai'];
         $jamAkhirHari = $data['jam_selesai'];
         $durasi = $jenis === 'sidang' ? JadwalSidang::DURASI_SIDANG_MENIT : (int) $data['durasi_menit'];
@@ -443,7 +445,7 @@ class JadwalSidangController extends Controller
         ], now()->addMinutes(30));
 
         try {
-            DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, $progressKey, &$dibuat, &$tanggalTerakhir) {
+            DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $tanggalAkhir, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, $progressKey, &$dibuat, &$tanggalTerakhir) {
             if ($jenis === 'sidang') {
                 RuanganSidang::whereIn('id', $ruanganIds->filter())->lockForUpdate()->get();
             }
@@ -518,7 +520,7 @@ class JadwalSidangController extends Controller
                     ? collect([(int) $existingRoomId])
                     : $ruanganIds;
 
-                for ($offsetHari = 0; $offsetHari <= 365 && !$tanggal; $offsetHari++) {
+                for ($offsetHari = 0; $offsetHari <= $tanggalAwal->diffInDays($tanggalAkhir) && !$tanggal; $offsetHari++) {
                     $candidateDate = $tanggalAwal->copy()->addDays($offsetHari);
                     if ($lewatiAkhirPekan && $candidateDate->isWeekend()) continue;
 
@@ -555,7 +557,7 @@ class JadwalSidangController extends Controller
                 foreach ($teacherStudents as $siswa) {
                     $berhasil = false;
 
-                    for ($attempt = 0; $attempt <= 365 && !$berhasil; $attempt++) {
+                    for ($attempt = 0; $attempt <= $tanggalAwal->diffInDays($tanggalAkhir) && !$berhasil; $attempt++) {
                         if ($lewatiAkhirPekan && $tanggal->isWeekend()) {
                             $tanggal->addDay();
                             $mulai = Carbon::parse($tanggal->toDateString() . ' ' . $jamMulaiHari);
@@ -608,7 +610,8 @@ class JadwalSidangController extends Controller
                         $berhasil = true;
                     }
 
-                    abort_unless($berhasil, 422, 'Sistem tidak menemukan rangkaian jadwal untuk ' . $siswa->nama_siswa . ' dalam 365 hari ke depan.');
+                    abort_unless($tanggal->lte($tanggalAkhir), 422, 'Rentang tanggal selesai sebelum semua siswa terjadwal. Siswa berikutnya yang belum mendapat slot: ' . $siswa->nama_siswa . '.');
+                abort_unless($berhasil, 422, 'Sistem tidak menemukan rangkaian jadwal untuk ' . $siswa->nama_siswa . ' dalam rentang tanggal yang dipilih.');
 
                     Cache::put($progressKey, [
                         'status' => 'running',
@@ -628,7 +631,10 @@ class JadwalSidangController extends Controller
                 'total' => 0,
                 'message' => $exception->getMessage(),
             ], now()->addMinutes(10));
-            throw $exception;
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage() ?: 'Jadwal tidak dapat digenerate pada rentang tanggal tersebut.',
+            ], 422);
         }
 
         Cache::put($progressKey, [
@@ -641,7 +647,7 @@ class JadwalSidangController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} otomatis dari {$tanggalAwal->format('d/m/Y')} sampai {$tanggalTerakhir?->format('d/m/Y')} tanpa bentrok guru dan ruangan.",
+                'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} otomatis dari {$tanggalAwal->format('d/m/Y')} sampai {$tanggalTerakhir?->format('d/m/Y')} tanpa bentrok guru dan ruangan.",
         ]);
     }
 

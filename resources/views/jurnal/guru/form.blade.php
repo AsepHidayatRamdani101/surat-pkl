@@ -33,7 +33,7 @@
         @if($submission?->status === 'pending')
             <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap">
                 <div class="w-100 mb-2"><i class="fas fa-clock mr-1"></i>Siswa mengirim nilai bulan ini pada {{ optional($submission->dikirim_at)->format('d/m/Y H:i') }}. Periksa nilai di bawah, lalu setujui agar masuk ke jurnal resmi.</div>
-                <form method="POST" action="{{ route('jurnal.approve', $siswa) }}" class="w-100">@csrf<input type="hidden" name="bulan" value="{{ $month }}"><label class="font-weight-bold mb-1">Catatan keseluruhan guru</label><textarea name="catatan" id="approval-catatan" rows="2" class="form-control mb-2" maxlength="5000" placeholder="Tulis catatan umum untuk jurnal bulan ini..."></textarea><div class="mb-2"><span class="small text-muted mr-2">Catatan cepat:</span><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="approval-catatan" data-note="Pelaksanaan jurnal dan sikap kerja sangat baik.">Sangat baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="approval-catatan" data-note="Pelaksanaan jurnal sudah baik dan konsisten.">Baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="approval-catatan" data-note="Nilai jurnal sudah diperiksa dan dapat dilanjutkan.">Sudah diperiksa</button><button type="button" class="btn btn-sm btn-outline-secondary mb-1 quick-note" data-target="approval-catatan" data-note="Pertahankan kedisiplinan dan tingkatkan konsistensi pelaksanaan jurnal.">Perlu ditingkatkan</button></div><button class="btn btn-success"><i class="fas fa-check mr-1"></i>Approve Nilai Siswa</button></form>
+                <form method="POST" action="{{ route('jurnal.approve', $siswa) }}" class="w-100 approval-form">@csrf<input type="hidden" name="bulan" value="{{ $month }}"><label class="font-weight-bold mb-1">Catatan keseluruhan guru</label><textarea name="catatan" id="approval-catatan" rows="2" class="form-control mb-2" maxlength="5000" placeholder="Tulis catatan umum untuk jurnal bulan ini...">{{ old('catatan') }}</textarea><div class="mb-2"><span class="small text-muted mr-2">Catatan cepat:</span><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="approval-catatan" data-note="Pelaksanaan jurnal dan sikap kerja sangat baik.">Sangat baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="approval-catatan" data-note="Pelaksanaan jurnal sudah baik dan konsisten.">Baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="approval-catatan" data-note="Nilai jurnal sudah diperiksa dan dapat dilanjutkan.">Sudah diperiksa</button><button type="button" class="btn btn-sm btn-outline-secondary mb-1 quick-note" data-target="approval-catatan" data-note="Pertahankan kedisiplinan dan tingkatkan konsistensi pelaksanaan jurnal.">Perlu ditingkatkan</button></div><button type="submit" class="btn btn-success approval-submit"><i class="fas fa-check mr-1"></i>Approve Nilai Siswa</button></form>
             </div>
         @elseif($submission?->status === 'approved')
             <div class="alert alert-success"><i class="fas fa-check-circle mr-1"></i>Pengajuan siswa untuk bulan ini sudah disetujui dan masuk ke jurnal resmi.</div>
@@ -94,7 +94,7 @@
             <div class="card jurnal-card mb-4">
                 <div class="card-body">
                     <label class="font-weight-bold">Catatan keseluruhan bulan ini <span class="text-muted font-weight-normal">(opsional)</span></label>
-                    <textarea name="catatan" rows="3" class="form-control" placeholder="Tulis catatan umum penilaian...">{{ old('catatan', $scores->firstWhere('bulan', $month)?->catatan) }}</textarea>
+                    <textarea name="catatan" id="catatan-umum" rows="3" class="form-control" placeholder="Tulis catatan umum penilaian...">{{ old('catatan', $scores->firstWhere('bulan', $month)?->catatan) }}</textarea>
                     <div class="mt-2"><span class="small text-muted mr-2">Catatan cepat:</span><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="catatan-umum" data-note="Pelaksanaan jurnal dan sikap kerja sangat baik.">Sangat baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="catatan-umum" data-note="Pelaksanaan jurnal sudah baik dan konsisten.">Baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="catatan-umum" data-note="Nilai jurnal sudah diperiksa dan dapat dilanjutkan.">Sudah diperiksa</button><button type="button" class="btn btn-sm btn-outline-secondary mb-1 quick-note" data-target="catatan-umum" data-note="Pertahankan kedisiplinan dan tingkatkan konsistensi pelaksanaan jurnal.">Perlu ditingkatkan</button></div>
                 </div>
             </div>
@@ -113,7 +113,14 @@
                 if (target) target.value = button.dataset.note;
             });
         });
-        var generalNote = document.querySelector('textarea[name="catatan"]');
-        if (generalNote) generalNote.id = 'catatan-umum';
+        document.querySelectorAll('.approval-form').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                var submit = form.querySelector('.approval-submit');
+                if (submit) {
+                    submit.disabled = true;
+                    submit.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Memproses...';
+                }
+            });
+        });
     </script>
 @endsection

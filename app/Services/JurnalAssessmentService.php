@@ -197,7 +197,7 @@ class JurnalAssessmentService
         }
 
         $siswa = $submission->siswa()->with('kelas')->firstOrFail();
-        DB::transaction(function () use ($submission, $siswa, $pembimbingId, $actorId) {
+        DB::transaction(function () use ($submission, $siswa, $pembimbingId, $actorId, $catatan) {
             $data = $submission->data ?? [];
             // Submission sementara menyimpan setiap aspek sebagai
             // ['nilai' => ..., 'catatan' => ...], sedangkan method jurnal
@@ -229,6 +229,7 @@ class JurnalAssessmentService
                 'status' => 'approved',
                 'disetujui_at' => now(),
                 'disetujui_oleh' => $actorId,
+                'catatan_guru' => $catatan,
             ]);
         });
     }

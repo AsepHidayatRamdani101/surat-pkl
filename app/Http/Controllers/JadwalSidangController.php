@@ -173,10 +173,38 @@ class JadwalSidangController extends Controller
                 }
 
                 if ($item->jenis === 'sidang' && $item->id && in_array($user->role, ['panitia', 'pembimbing'], true)) {
-                    return '<button type="button" class="btn btn-outline-danger btn-sm btnBatalSidang" title="Batalkan jadwal" data-id="' . $item->id . '"><i class="fas fa-calendar-times"></i></button>';
+                    $edit = $user->role === 'panitia'
+                        ? '<button type="button" class="btn btn-outline-primary btn-sm btnAturPerOrang" title="Edit Jadwal"
+                            data-id="' . $item->id . '"
+                            data-siswa_id="' . $item->siswa_id . '"
+                            data-pembimbing_id="' . ($item->pembimbing_id ?? '') . '"
+                            data-ruangan_sidang_id="' . ($item->ruangan_sidang_id ?? '') . '"
+                            data-jenis="sidang"
+                            data-tanggal="' . optional($item->tanggal)->format('Y-m-d') . '"
+                            data-jam_mulai="' . substr((string) $item->jam_mulai, 0, 5) . '"
+                            data-jam_selesai="' . substr((string) $item->jam_selesai, 0, 5) . '"
+                            data-catatan="' . htmlentities($item->catatan ?? '') . '">
+                            <i class="fas fa-pen"></i>
+                        </button>'
+                        : '';
+                    return '<div class="btn-group btn-aksi">' . $edit . '<button type="button" class="btn btn-outline-danger btn-sm btnBatalSidang" title="Batalkan jadwal" data-id="' . $item->id . '"><i class="fas fa-calendar-times"></i></button></div>';
                 }
 
                 if ($item->terkunci) {
+                    $editPanitia = $user->role === 'panitia' && $item->id
+                        ? '<button type="button" class="btn btn-outline-primary btn-sm btnAturPerOrang" title="Edit Jadwal"
+                                data-id="' . $item->id . '"
+                                data-siswa_id="' . $item->siswa_id . '"
+                                data-pembimbing_id="' . ($item->pembimbing_id ?? '') . '"
+                                data-ruangan_sidang_id="' . ($item->ruangan_sidang_id ?? '') . '"
+                                data-jenis="' . $item->jenis . '"
+                                data-tanggal="' . optional($item->tanggal)->format('Y-m-d') . '"
+                                data-jam_mulai="' . substr((string) $item->jam_mulai, 0, 5) . '"
+                                data-jam_selesai="' . substr((string) $item->jam_selesai, 0, 5) . '"
+                                data-catatan="' . htmlentities($item->catatan ?? '') . '">
+                                <i class="fas fa-pen"></i>
+                            </button>'
+                        : '';
                     $bukaKunci = $user->role === 'panitia' && $item->id
                         ? '<button type="button" class="btn btn-outline-warning btn-sm btnBukaKunci" title="Buka Kunci Waktu"
                                 data-id="' . $item->id . '">
@@ -184,7 +212,7 @@ class JadwalSidangController extends Controller
                             </button>'
                         : '<span class="badge badge-success"><i class="fas fa-lock mr-1"></i>Terkunci</span>';
 
-                    return $bukaKunci;
+                    return '<div class="btn-group btn-aksi">' . $editPanitia . $bukaKunci . '</div>';
                 }
 
                 $hapus = $item->id
@@ -253,6 +281,25 @@ class JadwalSidangController extends Controller
             );
             abort_if($bentrok, 422, $bentrok);
 
+            $sameDaySchedules = JadwalSidang::where('pkl_period_id', $jadwal->pkl_period_id)
+                ->where('jenis', 'sidang')
+                ->where('status', '!=', 'dibatalkan')
+                ->whereDate('tanggal', $mulai->toDateString())
+                ->where('id', '!=', $jadwal->id)
+                ->get(['pembimbing_id', 'ruangan_sidang_id']);
+            $teacherRoom = $sameDaySchedules->firstWhere('pembimbing_id', $data['pembimbing_id']);
+            abort_if(
+                $teacherRoom && (int) $teacherRoom->ruangan_sidang_id !== (int) $data['ruangan_sidang_id'],
+                422,
+                'Guru tersebut sudah ditempatkan di ruangan lain pada tanggal yang sama.'
+            );
+            $roomTeacher = $sameDaySchedules->firstWhere('ruangan_sidang_id', $data['ruangan_sidang_id']);
+            abort_if(
+                $roomTeacher && (int) $roomTeacher->pembimbing_id !== (int) $data['pembimbing_id'],
+                422,
+                'Ruangan tersebut sudah digunakan guru lain pada tanggal yang sama.'
+            );
+
             $data['terkunci'] = true;
             $data['jeda_menit'] = JadwalSidang::ISTIRAHAT_SIDANG_MENIT;
             $data['jam_selesai'] = $selesai->format('H:i');
@@ -295,11 +342,12 @@ class JadwalSidangController extends Controller
         abort_unless(auth()->user()->role === 'panitia', 403);
 
         $jadwal = JadwalSidang::findOrFail($id);
-        abort_if($jadwal->terkunci, 422, 'Jadwal yang sudah terkunci tidak dapat diubah.');
+        abort_if($jadwal->status === 'dibatalkan', 422, 'Jadwal yang dibatalkan tidak dapat diubah.');
         $data = $this->validateJadwal($request);
         $data['siswa_id'] = $jadwal->siswa_id;
-        $data['pembimbing_id'] = $jadwal->pembimbing_id;
+        $data['pembimbing_id'] = $data['pembimbing_id'] ?: $jadwal->pembimbing_id;
         if ($data['jenis'] === 'sidang') {
+            abort_if(empty($data['ruangan_sidang_id']), 422, 'Ruangan wajib dipilih untuk jadwal sidang.');
             $mulai = Carbon::parse($data['tanggal'] . ' ' . $data['jam_mulai']);
             $selesai = $mulai->copy()->addMinutes(JadwalSidang::DURASI_SIDANG_MENIT);
             $diluar = JamKerjaSidang::validasiSlot($mulai, $selesai);
@@ -558,6 +606,9 @@ class JadwalSidangController extends Controller
                     $berhasil = false;
 
                     for ($attempt = 0; $attempt <= $tanggalAwal->diffInDays($tanggalAkhir) && !$berhasil; $attempt++) {
+                        if ($tanggal->gt($tanggalAkhir)) {
+                            break;
+                        }
                         if ($lewatiAkhirPekan && $tanggal->isWeekend()) {
                             $tanggal->addDay();
                             $mulai = Carbon::parse($tanggal->toDateString() . ' ' . $jamMulaiHari);

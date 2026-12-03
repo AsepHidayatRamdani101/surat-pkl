@@ -629,10 +629,11 @@
                 $('#jenis').val(jenis);
                 $('#pembimbing_id').val(button.data('pembimbing_id') || '');
                 $('#ruangan_sidang_id').val(button.data('ruangan_sidang_id') || '');
-                $('#tanggal').val(button.data('tanggal') || '');
-                $('#jam_mulai').val(button.data('jam_mulai') || '');
-                $('#jam_selesai').val(button.data('jam_selesai') || '');
-                $('#modalTitle').text('Atur Jadwal Per Siswa');
+                 $('#tanggal').val(button.data('tanggal') || '');
+                 $('#jam_mulai').val(button.data('jam_mulai') || '');
+                 $('#jam_selesai').val(button.data('jam_selesai') || '');
+                 $('#catatan').val(button.data('catatan') || '');
+                 $('#modalTitle').text('Atur Jadwal Per Siswa');
                 $('#modalForm').modal('show');
             });
 

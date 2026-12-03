@@ -131,14 +131,14 @@
         });
 
         @if(old('editing_slot'))
-            const oldEdit = @json([
-                'id' => old('editing_slot'),
-                'tanggal' => old('tanggal'),
-                'jam_mulai' => old('jam_mulai'),
-                'jam_selesai' => old('jam_selesai'),
-                'kuota' => old('kuota'),
-                'catatan' => old('catatan'),
-            ]);
+            const oldEdit = {
+                id: @json(old('editing_slot')),
+                tanggal: @json(old('tanggal')),
+                jam_mulai: @json(old('jam_mulai')),
+                jam_selesai: @json(old('jam_selesai')),
+                kuota: @json(old('kuota')),
+                catatan: @json(old('catatan'))
+            };
             const oldForm = $('#formEditSlot');
             oldForm.attr('action', @json(url('/bimbingan/slot')) + '/' + oldEdit.id);
             oldForm.find('[name="editing_slot"]').val(oldEdit.id);

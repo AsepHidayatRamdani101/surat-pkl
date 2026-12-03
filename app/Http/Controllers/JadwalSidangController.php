@@ -547,7 +547,10 @@ class JadwalSidangController extends Controller
             ], now()->addMinutes(30));
 
             $terpakai = JadwalSidang::where('status', '!=', 'dibatalkan')
+                ->where('jenis', $jenis)
+                ->where(fn ($query) => $query->where('pkl_period_id', $period->id)->orWhereNull('pkl_period_id'))
                 ->whereDate('tanggal', '>=', $tanggalAwal->toDateString())
+                ->whereDate('tanggal', '<=', $tanggalAkhir->toDateString())
                 ->lockForUpdate()
                 ->get();
 
@@ -584,9 +587,10 @@ class JadwalSidangController extends Controller
                         ->pluck('ruangan_sidang_id')
                         ->first()
                     : null;
+                $preferredRooms = $this->preferredGenerationRooms($teacher, $ruanganIds);
                 $candidateRooms = $existingRoomId
-                    ? collect([(int) $existingRoomId])
-                    : $this->preferredGenerationRooms($teacher, $ruanganIds);
+                    ? collect([(int) $existingRoomId])->merge($preferredRooms)->unique()->values()
+                    : $preferredRooms;
 
                 for ($offsetHari = 0; $offsetHari <= $tanggalAwal->diffInDays($tanggalAkhir) && !$tanggal; $offsetHari++) {
                     $candidateDate = $tanggalAwal->copy()->addDays($offsetHari);
@@ -620,7 +624,9 @@ class JadwalSidangController extends Controller
                     }
                 }
 
-                abort_unless($tanggal, 422, 'Sistem tidak menemukan ruangan dan hari awal untuk kelompok pembimbing dalam 365 hari ke depan.');
+                abort_unless($tanggal, 422, 'Sistem tidak menemukan slot sidang untuk pembimbing '
+                    . ($teacher->nama_pembimbing ?? ('#' . $pembimbingId))
+                    . ' dalam 365 hari ke depan. Periksa ruangan yang dipilih dan jadwal sidang yang masih aktif.');
 
                 foreach ($teacherStudents as $siswa) {
                     $berhasil = false;

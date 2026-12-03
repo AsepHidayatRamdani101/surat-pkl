@@ -34,6 +34,9 @@
                         <option value="sidang">Sidang</option>
                     </select>
                     @if ($role === 'panitia')
+                        <button class="btn btn-primary btn-sm mr-2" id="btnGenerate">
+                            <i class="fas fa-magic mr-1"></i> Generate Jadwal Sidang
+                        </button>
                         <button class="btn btn-outline-warning btn-sm mr-2" id="btnBukaKunciTerpilih" disabled>
                             <i class="fas fa-unlock mr-1"></i> Buka Kunci Terpilih (<span id="jumlahTerkunci">0</span>)
                         </button>
@@ -218,7 +221,7 @@
                                     Jadwal dibuat berurutan untuk semua siswa yang belum terjadwal, dibagi ke
                                     ruangan terpilih. Pembimbing diambil dari kelompok bimbingan masing-masing siswa.
                                 </p>
-                                <div class="form-group" id="generateRuanganGroup">
+                                <div class="form-group">
                                     <label>Jenis Jadwal <span class="text-danger">*</span></label>
                                     <select class="form-control" name="jenis" id="gen_jenis" required>
                                         <option value="bimbingan">Bimbingan Sidang</option>
@@ -249,7 +252,7 @@
                                             value="15:00" required>
                                     </div>
                                 </div>
-                                <div class="form-group">
+                                <div class="form-group" id="generateRuanganGroup">
                                     <label>Ruangan yang Dipakai <span class="text-danger">*</span></label>
                                     <div>
                                         @forelse ($ruangan as $item)
@@ -892,7 +895,15 @@
                         xhr.responseJSON?.message || 'Jadwal tidak dapat disimpan.', 'error'));
             });
 
-            $('#btnGenerate').on('click', () => $('#modalGenerate').modal('show'));
+            $('#btnGenerate').on('click', function() {
+                $('#formGenerate')[0].reset();
+                $('#gen_jenis').val('sidang').trigger('change');
+                $('#gen_jam_mulai').val('08:00');
+                $('#gen_jam_selesai').val('15:00');
+                $('#gen_jeda').val('5');
+                $('#gen_lewati_weekend').prop('checked', true);
+                $('#modalGenerate').modal('show');
+            });
 
             $('#formGenerate').on('submit', function(e) {
                 e.preventDefault();

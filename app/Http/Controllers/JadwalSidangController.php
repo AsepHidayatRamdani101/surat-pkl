@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\JadwalSidang;
 use App\Models\Pembimbing;
+use App\Models\PklPeriod;
 use App\Models\RuanganSidang;
 use App\Models\Siswa;
 use App\Support\JamKerjaSidang;
@@ -398,7 +399,7 @@ class JadwalSidangController extends Controller
 
         $data = $request->validate([
             'jenis' => ['required', Rule::in(['bimbingan', 'sidang'])],
-            'tanggal_mulai' => 'required|date',
+            'tanggal_mulai' => 'required|date|after_or_equal:today',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
             'durasi_menit' => 'required|integer|min:10|max:240',
@@ -420,83 +421,107 @@ class JadwalSidangController extends Controller
             );
         }
 
-        if (!empty($data['timpa_jadwal'])) {
-            JadwalSidang::where('jenis', $jenis)->delete();
-        }
-
-        $sudahTerjadwal = JadwalSidang::where('jenis', $jenis)->pluck('siswa_id');
-        $siswaList = Siswa::with(['kelompokBimbingan.pembimbing', 'kelompokBimbingan.pembimbings', 'pembimbingBimbingan'])
-            ->whereIn('id', $this->allBimbinganSiswaIds())
-            ->whereNotIn('id', $sudahTerjadwal)
-            ->orderBy('kelas_id')
-            ->orderBy('nama_siswa')
-            ->get();
-
-        if ($siswaList->isEmpty()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Semua siswa sudah memiliki jadwal ' . $jenis . '.',
-            ], 422);
-        }
-
-        $ruanganIds = array_values($data['ruangan_ids'] ?? [null]);
-        $tanggal = Carbon::parse($data['tanggal_mulai']);
+        $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
+        $ruanganIds = collect($data['ruangan_ids'] ?? [null])->map(fn ($id) => $id ? (int) $id : null)->values();
+        $tanggalAwal = Carbon::parse($data['tanggal_mulai'])->startOfDay();
         $jamMulaiHari = $data['jam_mulai'];
         $jamAkhirHari = $data['jam_selesai'];
         $durasi = $jenis === 'sidang' ? JadwalSidang::DURASI_SIDANG_MENIT : (int) $data['durasi_menit'];
         $jeda = (int) ($data['jeda_menit'] ?? 0);
-
-        if ($lewatiAkhirPekan) {
-            while ($tanggal->isWeekend()) {
-                $tanggal->addDay();
-            }
-        }
-
-        $slotWaktu = Carbon::parse($tanggal->toDateString() . ' ' . $jamMulaiHari);
-        $ruanganIndex = 0;
         $dibuat = 0;
+        $tanggalTerakhir = null;
 
-        foreach ($siswaList as $siswa) {
+        DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, &$dibuat, &$tanggalTerakhir) {
             if ($jenis === 'sidang') {
-                $slotWaktu = JamKerjaSidang::geser($slotWaktu, $durasi);
+                RuanganSidang::whereIn('id', $ruanganIds->filter())->lockForUpdate()->get();
             }
-            $selesai = $slotWaktu->copy()->addMinutes($durasi);
 
-            // Slot melewati jam kerja: pindah ruangan berikutnya, atau hari berikutnya.
-            if ($selesai->format('H:i') > $jamAkhirHari) {
-                $ruanganIndex++;
-                if ($ruanganIndex >= count($ruanganIds)) {
-                    $ruanganIndex = 0;
-                    $tanggal->addDay();
-                    if ($lewatiAkhirPekan) {
-                        while ($tanggal->isWeekend()) {
-                            $tanggal->addDay();
+            if (!empty($data['timpa_jadwal'])) {
+                JadwalSidang::where('jenis', $jenis)
+                    ->where(fn ($q) => $q->where('pkl_period_id', $period->id)->orWhereNull('pkl_period_id'))
+                    ->delete();
+            }
+
+            $sudahTerjadwal = JadwalSidang::where('jenis', $jenis)
+                ->where('status', '!=', 'dibatalkan')
+                ->pluck('siswa_id');
+            $siswaList = Siswa::with(['kelompokBimbingan.pembimbing', 'kelompokBimbingan.pembimbings', 'pembimbingBimbingan'])
+                ->whereIn('id', $this->allBimbinganSiswaIds())
+                ->whereNotIn('id', $sudahTerjadwal)
+                ->orderBy('kelas_id')
+                ->orderBy('nama_siswa')
+                ->get();
+
+            abort_if($siswaList->isEmpty(), 422, 'Semua siswa sudah memiliki jadwal ' . $jenis . '.');
+
+            $tanpaPembimbing = $siswaList->filter(fn ($siswa) => !$this->pembimbingUntukSiswa($siswa));
+            abort_if($tanpaPembimbing->isNotEmpty(), 422, 'Ada siswa yang belum memiliki guru pembimbing: ' . $tanpaPembimbing->pluck('nama_siswa')->take(5)->implode(', ') . '.');
+
+            $terpakai = JadwalSidang::where('status', '!=', 'dibatalkan')
+                ->whereDate('tanggal', '>=', $tanggalAwal->toDateString())
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($siswaList as $siswa) {
+                $pembimbingId = $this->pembimbingUntukSiswa($siswa);
+                $berhasil = false;
+
+                for ($offsetHari = 0; $offsetHari <= 365 && !$berhasil; $offsetHari++) {
+                    $tanggal = $tanggalAwal->copy()->addDays($offsetHari);
+                    if ($lewatiAkhirPekan && $tanggal->isWeekend()) continue;
+
+                    $mulai = Carbon::parse($tanggal->toDateString() . ' ' . $jamMulaiHari);
+                    while (true) {
+                        if ($jenis === 'sidang') $mulai = JamKerjaSidang::geser($mulai, $durasi);
+                        $selesai = $mulai->copy()->addMinutes($durasi);
+                        if ($selesai->format('H:i') > $jamAkhirHari) break;
+                        $akhirBlok = $selesai->copy()->addMinutes($jeda);
+
+                        foreach ($ruanganIds as $ruanganId) {
+                            $bentrok = $terpakai->contains(function ($jadwal) use ($tanggal, $mulai, $akhirBlok, $pembimbingId, $ruanganId) {
+                                if ($jadwal->tanggal?->format('Y-m-d') !== $tanggal->toDateString()) return false;
+                                if ((int) $jadwal->pembimbing_id !== (int) $pembimbingId && (int) $jadwal->ruangan_sidang_id !== (int) $ruanganId) return false;
+                                $awalLama = Carbon::parse($tanggal->toDateString() . ' ' . $jadwal->jam_mulai);
+                                $akhirLama = Carbon::parse($tanggal->toDateString() . ' ' . $jadwal->jam_selesai)
+                                    ->addMinutes((int) $jadwal->jeda_menit);
+                                return $awalLama->lt($akhirBlok) && $akhirLama->gt($mulai);
+                            });
+                            if ($bentrok) continue;
+
+                            $jadwal = JadwalSidang::create([
+                                'pkl_period_id' => $period->id,
+                                'siswa_id' => $siswa->id,
+                                'pembimbing_id' => $pembimbingId,
+                                'ruangan_sidang_id' => $ruanganId,
+                                'jenis' => $jenis,
+                                'terkunci' => $jenis === 'sidang',
+                                'jeda_menit' => $jeda,
+                                'tanggal' => $tanggal->toDateString(),
+                                'jam_mulai' => $mulai->format('H:i'),
+                                'jam_selesai' => $selesai->format('H:i'),
+                                'status' => 'terjadwal',
+                                'active_slot_key' => $jenis === 'sidang' ? implode('|', [$period->id, $ruanganId, $tanggal->toDateString(), $mulai->format('H:i')]) : null,
+                                'dibuat_oleh' => auth()->id(),
+                                'catatan' => 'Dibuat otomatis oleh sistem',
+                            ]);
+                            $terpakai->push($jadwal);
+                            $dibuat++;
+                            $tanggalTerakhir = $tanggal->copy();
+                            $berhasil = true;
+                            break 2;
                         }
+
+                        $mulai = $selesai->copy()->addMinutes($jeda);
                     }
                 }
-                $slotWaktu = Carbon::parse($tanggal->toDateString() . ' ' . $jamMulaiHari);
-                $selesai = $slotWaktu->copy()->addMinutes($durasi);
+
+                abort_unless($berhasil, 422, 'Sistem tidak menemukan slot kosong untuk ' . $siswa->nama_siswa . ' dalam 365 hari ke depan.');
             }
-
-            JadwalSidang::create([
-                'siswa_id' => $siswa->id,
-                'pembimbing_id' => $this->pembimbingUntukSiswa($siswa),
-                'ruangan_sidang_id' => $ruanganIds[$ruanganIndex],
-                'jenis' => $jenis,
-                'terkunci' => $jenis === 'sidang',
-                'jeda_menit' => $jeda,
-                'tanggal' => $slotWaktu->toDateString(),
-                'jam_mulai' => $slotWaktu->format('H:i'),
-                'jam_selesai' => $selesai->format('H:i'),
-            ]);
-
-            $dibuat++;
-            $slotWaktu = $selesai;
-        }
+        });
 
         return response()->json([
             'success' => true,
-            'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} secara otomatis.",
+            'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} otomatis dari {$tanggalAwal->format('d/m/Y')} sampai {$tanggalTerakhir?->format('d/m/Y')} tanpa bentrok guru dan ruangan.",
         ]);
     }
 

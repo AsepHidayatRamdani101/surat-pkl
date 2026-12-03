@@ -218,8 +218,10 @@
                             </div>
                             <div class="modal-body">
                                 <p class="text-muted">
-                                    Jadwal dibuat berurutan untuk semua siswa yang belum terjadwal, dibagi ke
-                                    ruangan terpilih. Pembimbing diambil dari kelompok bimbingan masing-masing siswa.
+                                     Jadwal dibuat berurutan berdasarkan kelompok pembimbing. Setiap pembimbing akan
+                                     memakai satu ruangan yang sama; jika waktunya tidak cukup, siswa berikutnya
+                                     dipindahkan ke hari berikutnya dengan ruangan yang sama. Pembimbing diambil dari
+                                     kelompok bimbingan masing-masing siswa.
                                 </p>
                                 <div class="form-group">
                                     <label>Jenis Jadwal <span class="text-danger">*</span></label>

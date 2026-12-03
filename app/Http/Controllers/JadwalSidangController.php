@@ -175,6 +175,13 @@ class JadwalSidangController extends Controller
                     return '<span class="text-muted">-</span>';
                 }
 
+                $resetSiswa = $user->role === 'panitia' && $item->id
+                    ? '<button type="button" class="btn btn-outline-danger btn-sm btnResetSiswa" title="Reset semua jadwal siswa ini"
+                        data-siswa_id="' . $item->siswa_id . '" data-nama="' . e(optional($item->siswa)->nama_siswa ?? 'siswa') . '">
+                        <i class="fas fa-user-times"></i>
+                    </button>'
+                    : '';
+
                 if ($item->jenis === 'sidang' && $item->id && in_array($user->role, ['panitia', 'pembimbing'], true)) {
                     $edit = $user->role === 'panitia'
                         ? '<button type="button" class="btn btn-outline-primary btn-sm btnAturPerOrang" title="Edit Jadwal"
@@ -190,7 +197,7 @@ class JadwalSidangController extends Controller
                             <i class="fas fa-pen"></i>
                         </button>'
                         : '';
-                    return '<div class="btn-group btn-aksi">' . $edit . '<button type="button" class="btn btn-outline-danger btn-sm btnBatalSidang" title="Batalkan jadwal" data-id="' . $item->id . '"><i class="fas fa-calendar-times"></i></button></div>';
+                    return '<div class="btn-group btn-aksi">' . $edit . $resetSiswa . '<button type="button" class="btn btn-outline-danger btn-sm btnBatalSidang" title="Batalkan jadwal" data-id="' . $item->id . '"><i class="fas fa-calendar-times"></i></button></div>';
                 }
 
                 if ($item->terkunci) {
@@ -215,7 +222,7 @@ class JadwalSidangController extends Controller
                             </button>'
                         : '<span class="badge badge-success"><i class="fas fa-lock mr-1"></i>Terkunci</span>';
 
-                    return '<div class="btn-group btn-aksi">' . $editPanitia . $bukaKunci . '</div>';
+                    return '<div class="btn-group btn-aksi">' . $editPanitia . $resetSiswa . $bukaKunci . '</div>';
                 }
 
                 $hapus = $item->id
@@ -250,7 +257,7 @@ class JadwalSidangController extends Controller
                             data-catatan="' . htmlentities($item->catatan ?? '') . '">
                             <i class="fas fa-pen"></i>
                         </button>
-                        ' . $tambah . $hapus . '
+                        ' . $tambah . $resetSiswa . $hapus . '
                     </div>';
             })
             ->rawColumns(['aksi', 'status_jadwal', 'pilih'])
@@ -443,6 +450,52 @@ class JadwalSidangController extends Controller
             'success' => true,
             'message' => "{$dihapus} jadwal berhasil dihapus."
                 . ($dilewati > 0 ? " {$dilewati} jadwal dilewati (terkunci atau bukan milik Anda)." : ''),
+        ]);
+    }
+
+    public function resetAll(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+
+        $data = $request->validate([
+            'jenis' => ['nullable', Rule::in(['bimbingan', 'sidang'])],
+        ]);
+        $periodId = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->value('id');
+
+        $query = JadwalSidang::where('status', '!=', 'dibatalkan')
+            ->when($data['jenis'] ?? null, fn ($q, $jenis) => $q->where('jenis', $jenis))
+            ->where(function ($q) use ($periodId) {
+                $q->where('pkl_period_id', $periodId)->orWhereNull('pkl_period_id');
+            });
+        $dihapus = $query->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => $dihapus . ' jadwal berhasil direset' . (($data['jenis'] ?? null) ? ' untuk jenis ' . $data['jenis'] : '') . '.',
+        ]);
+    }
+
+    public function resetStudent(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+
+        $data = $request->validate([
+            'siswa_id' => ['required', 'integer', 'exists:siswa,id'],
+            'jenis' => ['nullable', Rule::in(['bimbingan', 'sidang'])],
+        ]);
+        $periodId = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->value('id');
+
+        $dihapus = JadwalSidang::where('siswa_id', $data['siswa_id'])
+            ->where('status', '!=', 'dibatalkan')
+            ->when($data['jenis'] ?? null, fn ($q, $jenis) => $q->where('jenis', $jenis))
+            ->where(function ($q) use ($periodId) {
+                $q->where('pkl_period_id', $periodId)->orWhereNull('pkl_period_id');
+            })
+            ->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => $dihapus . ' jadwal siswa berhasil direset.',
         ]);
     }
 

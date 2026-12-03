@@ -37,6 +37,9 @@
                         <button class="btn btn-primary btn-sm mr-2" id="btnGenerate">
                             <i class="fas fa-magic mr-1"></i> Generate Jadwal Sidang
                         </button>
+                        <button class="btn btn-outline-danger btn-sm mr-2" id="btnResetSemuaJadwal">
+                            <i class="fas fa-trash-alt mr-1"></i> Reset Semua Jadwal
+                        </button>
                         <button class="btn btn-outline-warning btn-sm mr-2" id="btnBukaKunciTerpilih" disabled>
                             <i class="fas fa-unlock mr-1"></i> Buka Kunci Terpilih (<span id="jumlahTerkunci">0</span>)
                         </button>
@@ -639,6 +642,44 @@
                         })
                         .fail(xhr => Swal.fire('Gagal',
                             xhr.responseJSON?.message || 'Jadwal tidak dapat dihapus.', 'error'));
+                });
+            });
+
+            $(document).on('click', '.btnResetSiswa', function() {
+                const siswaId = $(this).data('siswa_id');
+                const nama = $(this).data('nama');
+                Swal.fire({
+                    title: 'Reset jadwal siswa?',
+                    html: `Semua jadwal aktif untuk <strong>${nama}</strong> akan dihapus, termasuk jadwal terkunci.`,
+                    icon: 'warning', showCancelButton: true,
+                    confirmButtonText: 'Ya, reset', cancelButtonText: 'Batal', confirmButtonColor: '#dc3545'
+                }).then(result => {
+                    if (!result.isConfirmed) return;
+                    $.post('{{ route('sidang.jadwal.reset-student') }}', {
+                        siswa_id: siswaId, jenis: $('#filterJenis').val() || ''
+                    }).done(response => {
+                        table.ajax.reload(null, false);
+                        Swal.fire('Berhasil', response.message, 'success');
+                    }).fail(xhr => Swal.fire('Gagal', xhr.responseJSON?.message || 'Jadwal siswa tidak dapat direset.', 'error'));
+                });
+            });
+
+            $('#btnResetSemuaJadwal').on('click', function() {
+                const jenis = $('#filterJenis').val() || '';
+                const label = jenis === 'sidang' ? 'sidang' : (jenis === 'bimbingan' ? 'bimbingan' : 'semua jenis');
+                Swal.fire({
+                    title: 'Reset semua jadwal?',
+                    html: `Semua jadwal aktif <strong>${label}</strong> pada periode aktif akan dihapus, termasuk jadwal terkunci.`,
+                    icon: 'warning', showCancelButton: true,
+                    confirmButtonText: 'Ya, reset semua', cancelButtonText: 'Batal', confirmButtonColor: '#dc3545'
+                }).then(result => {
+                    if (!result.isConfirmed) return;
+                    $.post('{{ route('sidang.jadwal.reset-all') }}', { jenis: jenis })
+                        .done(response => {
+                            table.ajax.reload(null, false);
+                            Swal.fire('Berhasil', response.message, 'success');
+                        })
+                        .fail(xhr => Swal.fire('Gagal', xhr.responseJSON?.message || 'Semua jadwal tidak dapat direset.', 'error'));
                 });
             });
 

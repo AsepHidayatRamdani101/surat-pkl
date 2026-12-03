@@ -182,8 +182,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/sidang/jadwal/atur-sidang', [JadwalSidangController::class, 'aturSidang'])->name('sidang.jadwal.atur-sidang');
     Route::post('/sidang/jadwal/buka-kunci', [JadwalSidangController::class, 'bukaKunci'])->name('sidang.jadwal.buka-kunci');
     Route::put('/sidang/jadwal/{id}', [JadwalSidangController::class, 'update'])->name('sidang.jadwal.update');
-    Route::post('/sidang/jadwal/bulk-delete', [JadwalSidangController::class, 'bulkDestroy'])->name('sidang.jadwal.bulk-delete');
-    Route::delete('/sidang/jadwal/{id}', [JadwalSidangController::class, 'destroy'])->name('sidang.jadwal.destroy');
+  Route::post('/sidang/jadwal/bulk-delete', [JadwalSidangController::class, 'bulkDestroy'])->name('sidang.jadwal.bulk-delete');
+  Route::post('/sidang/jadwal/reset-all', [JadwalSidangController::class, 'resetAll'])->name('sidang.jadwal.reset-all');
+  Route::post('/sidang/jadwal/reset-student', [JadwalSidangController::class, 'resetStudent'])->name('sidang.jadwal.reset-student');
+  Route::delete('/sidang/jadwal/{id}', [JadwalSidangController::class, 'destroy'])->name('sidang.jadwal.destroy');
 
     Route::get('/sidang/laporan', [SidangController::class, 'laporan'])->name('sidang.laporan');
     Route::post('/sidang/laporan', [SidangController::class, 'laporanStore'])->name('sidang.laporan.store');

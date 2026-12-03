@@ -44,7 +44,13 @@ class JurnalAssessmentController extends Controller
         if ($role === 'pembimbing') {
             $pembimbing = $this->currentPembimbing();
             $assigned = $this->assignedStudents($pembimbing->id);
-            $students = (clone $assigned)->with('kelas')->orderBy('nama_siswa')->paginate(20)->withQueryString();
+            $students = (clone $assigned)->with([
+                'kelas',
+                'jurnalScores' => fn ($query) => $query
+                    ->where('pkl_period_id', $period->id)
+                    ->where('tahun', 2026)
+                    ->whereIn('bulan', array_keys(JurnalAssessmentService::MONTHS)),
+            ])->orderBy('nama_siswa')->paginate(20)->withQueryString();
             $pendingSubmissions = JurnalSubmission::where('pkl_period_id', $period->id)
                 ->where('status', 'pending')
                 ->whereIn('siswa_id', $assigned->pluck('id'))

@@ -42,7 +42,7 @@ class JurnalAssessmentController extends Controller
         }
 
         if ($role === 'pembimbing') {
-            $pembimbing = $this->currentPembimbing();
+            $pembimbing = $this->authorizedPembimbing();
             $assigned = $this->assignedStudents($pembimbing->id);
             $students = (clone $assigned)->with([
                 'kelas',
@@ -78,7 +78,7 @@ class JurnalAssessmentController extends Controller
     public function edit(Siswa $siswa)
     {
         abort_unless(auth()->user()->role === 'pembimbing', 403);
-        $pembimbing = $this->currentPembimbing();
+        $pembimbing = $this->authorizedPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $period = $this->service->activePeriod();
         $month = (int) request('bulan', 9);
@@ -106,7 +106,7 @@ class JurnalAssessmentController extends Controller
     public function save(Request $request, Siswa $siswa)
     {
         abort_unless(auth()->user()->role === 'pembimbing', 403);
-        $pembimbing = $this->currentPembimbing();
+        $pembimbing = $this->authorizedPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $data = $request->validate(['bulan' => ['required', 'integer', 'in:9,10,11'], 'aspek' => ['array'], 'catatan_aspek' => ['array'], 'catatan' => ['nullable', 'string', 'max:5000'], 'aksi' => ['required', 'in:draft,finalize']]);
         $this->service->saveMonthlyAspects($siswa, $pembimbing->id, (int) $data['bulan'], $data, $data['aksi'] === 'finalize' ? 'finalize' : 'draft', auth()->id());
@@ -117,7 +117,7 @@ class JurnalAssessmentController extends Controller
     public function approve(Request $request, Siswa $siswa)
     {
         abort_unless(auth()->user()->role === 'pembimbing', 403);
-        $pembimbing = $this->currentPembimbing();
+        $pembimbing = $this->authorizedPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $data = $request->validate([
             'bulan' => ['required', 'integer', 'in:9,10,11'],
@@ -193,6 +193,36 @@ class JurnalAssessmentController extends Controller
         return view('jurnal.admin.aspects', compact('aspects', 'jurusanList'));
     }
 
+    public function teacherPermissions()
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+
+        $teachers = Pembimbing::orderBy('nama_pembimbing')->get([
+            'id', 'nama_pembimbing', 'nip_pembimbing', 'jabatan_pembimbing', 'boleh_input_jurnal',
+        ]);
+
+        return view('jurnal.admin.teacher-permissions', compact('teachers'));
+    }
+
+    public function updateTeacherPermissions(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+        $data = $request->validate([
+            'pembimbing_ids' => ['nullable', 'array'],
+            'pembimbing_ids.*' => ['integer', 'exists:pembimbings,id'],
+        ]);
+        $allowedIds = collect($data['pembimbing_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
+
+        DB::transaction(function () use ($allowedIds) {
+            Pembimbing::where('boleh_input_jurnal', true)->update(['boleh_input_jurnal' => false]);
+            if ($allowedIds->isNotEmpty()) {
+                Pembimbing::whereIn('id', $allowedIds)->update(['boleh_input_jurnal' => true]);
+            }
+        });
+
+        return back()->with('success', $allowedIds->count() . ' guru diizinkan menginput nilai jurnal.');
+    }
+
     public function aspectStore(Request $request)
     {
         abort_unless(auth()->user()->role === 'panitia', 403);
@@ -221,6 +251,17 @@ class JurnalAssessmentController extends Controller
 
     private function currentSiswa(): Siswa { return Siswa::where('nis', (string) auth()->user()->username)->firstOrFail(); }
     private function currentPembimbing(): Pembimbing { return Pembimbing::where('nip_pembimbing', (string) auth()->user()->username)->firstOrFail(); }
+    private function authorizedPembimbing(): Pembimbing
+    {
+        $pembimbing = $this->currentPembimbing();
+        abort_unless(
+            $pembimbing->boleh_input_jurnal,
+            403,
+            'Anda belum mendapat izin dari admin untuk menginput nilai jurnal PKL.'
+        );
+
+        return $pembimbing;
+    }
     private function assignedStudents(int $pembimbingId)
     {
         return Siswa::where(function ($q) use ($pembimbingId) { $q->whereHas('pembimbingBimbingan', fn ($x) => $x->whereKey($pembimbingId))->orWhereHas('kelompokBimbingan', function ($x) use ($pembimbingId) { $x->where('kelompok_bimbingan.pembimbing_id', $pembimbingId)->orWhereHas('pembimbings', fn ($y) => $y->whereKey($pembimbingId)); }); });

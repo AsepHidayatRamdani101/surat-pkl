@@ -360,6 +360,7 @@ return [
             'can' => 'panitia',
         ],
         ['text' => 'Master Aspek Jurnal', 'url' => 'jurnal/aspek', 'icon' => 'fas fa-list-check', 'can' => 'panitia'],
+        ['text' => 'Izin Input Jurnal', 'url' => 'jurnal/izin-guru', 'icon' => 'fas fa-user-check', 'can' => 'panitia'],
         [
             'text' => 'Nilai Akhir PKL',
             'url' => 'penilaian-akhir',

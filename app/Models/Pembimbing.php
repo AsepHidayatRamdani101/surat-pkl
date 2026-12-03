@@ -23,10 +23,12 @@ class Pembimbing extends Model
         'jenis_guru',
         'jurusan_id',
         'kelas_ids',
+        'boleh_input_jurnal',
     ];
 
     protected $casts = [
         'kelas_ids' => 'array',
+        'boleh_input_jurnal' => 'boolean',
     ];
 
     public function jurusan()

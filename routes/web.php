@@ -126,6 +126,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/bimbingan/catatan/{log}/status', [BimbinganController::class, 'updateLogStatus'])->name('bimbingan.log.status');
 
     Route::get('/jurnal', [JurnalAssessmentController::class, 'index'])->name('jurnal.index');
+    Route::get('/jurnal/izin-guru', [JurnalAssessmentController::class, 'teacherPermissions'])->name('jurnal.teacher-permissions');
+    Route::put('/jurnal/izin-guru', [JurnalAssessmentController::class, 'updateTeacherPermissions'])->name('jurnal.teacher-permissions.update');
     Route::post('/jurnal/siswa/kirim', [JurnalAssessmentController::class, 'studentSubmit'])->name('jurnal.student.submit');
     Route::get('/jurnal/siswa/{siswa}/edit', [JurnalAssessmentController::class, 'edit'])->name('jurnal.edit');
     Route::post('/jurnal/siswa/{siswa}', [JurnalAssessmentController::class, 'save'])->name('jurnal.save');

@@ -42,6 +42,21 @@ return new class extends Migration
             $table->index(['pkl_period_id', 'tanggal', 'status'], 'bim_slot_period_date_idx');
             });
         }
+        // MySQL dapat sudah membuat tabel sebelum gagal saat menambahkan
+        // indeks. Pastikan indeks tetap dipasang ketika migration dijalankan
+        // ulang setelah kegagalan parsial tersebut.
+        if (!$hasIndex('bimbingan_slots', 'bim_slot_schedule_uq')) {
+            Schema::table('bimbingan_slots', fn (Blueprint $table) => $table->unique(
+                ['pkl_period_id', 'pembimbing_id', 'tanggal', 'jam_mulai'],
+                'bim_slot_schedule_uq'
+            ));
+        }
+        if (!$hasIndex('bimbingan_slots', 'bim_slot_period_date_idx')) {
+            Schema::table('bimbingan_slots', fn (Blueprint $table) => $table->index(
+                ['pkl_period_id', 'tanggal', 'status'],
+                'bim_slot_period_date_idx'
+            ));
+        }
 
         if (!Schema::hasTable('bimbingan_bookings')) Schema::create('bimbingan_bookings', function (Blueprint $table) {
             $table->id();

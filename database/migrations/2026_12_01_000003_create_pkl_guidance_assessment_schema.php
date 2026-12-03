@@ -22,7 +22,7 @@ return new class extends Migration
             $table->date('selesai')->nullable();
             $table->string('status', 20)->default('draft');
             $table->timestamps();
-            $table->index(['status', 'mulai']);
+            $table->index(['status', 'mulai'], 'pkl_period_status_mulai_idx');
             });
         }
 
@@ -38,8 +38,8 @@ return new class extends Migration
             $table->string('status', 20)->default('terbuka');
             $table->text('catatan')->nullable();
             $table->timestamps();
-            $table->unique(['pkl_period_id', 'pembimbing_id', 'tanggal', 'jam_mulai']);
-            $table->index(['pkl_period_id', 'tanggal', 'status']);
+            $table->unique(['pkl_period_id', 'pembimbing_id', 'tanggal', 'jam_mulai'], 'bim_slot_schedule_uq');
+            $table->index(['pkl_period_id', 'tanggal', 'status'], 'bim_slot_period_date_idx');
             });
         }
 
@@ -53,8 +53,8 @@ return new class extends Migration
             $table->foreignId('dibatalkan_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->text('alasan_pembatalan')->nullable();
             $table->timestamps();
-            $table->unique(['bimbingan_slot_id', 'siswa_id']);
-            $table->index(['siswa_id', 'status']);
+            $table->unique(['bimbingan_slot_id', 'siswa_id'], 'bim_booking_slot_siswa_uq');
+            $table->index(['siswa_id', 'status'], 'bim_booking_siswa_status_idx');
         });
 
         if (!Schema::hasTable('bimbingan_logs')) Schema::create('bimbingan_logs', function (Blueprint $table) {
@@ -75,8 +75,8 @@ return new class extends Migration
             $table->timestamp('dipublikasikan_at')->nullable();
             $table->timestamps();
             $table->unique('bimbingan_booking_id');
-            $table->unique(['siswa_id', 'pkl_period_id', 'nomor_pertemuan']);
-            $table->index(['pembimbing_id', 'tanggal']);
+            $table->unique(['siswa_id', 'pkl_period_id', 'nomor_pertemuan'], 'bim_log_siswa_period_no_uq');
+            $table->index(['pembimbing_id', 'tanggal'], 'bim_log_guru_date_idx');
         });
 
         if (!Schema::hasTable('jurnal_scores')) Schema::create('jurnal_scores', function (Blueprint $table) {
@@ -91,8 +91,8 @@ return new class extends Migration
             $table->timestamp('difinalisasi_at')->nullable();
             $table->foreignId('difinalisasi_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['pkl_period_id', 'siswa_id', 'bulan', 'tahun']);
-            $table->index(['pkl_period_id', 'pembimbing_id', 'status']);
+            $table->unique(['pkl_period_id', 'siswa_id', 'bulan', 'tahun'], 'jurnal_period_siswa_month_uq');
+            $table->index(['pkl_period_id', 'pembimbing_id', 'status'], 'jurnal_period_guru_status_idx');
         });
 
         if (!Schema::hasTable('grading_configurations')) Schema::create('grading_configurations', function (Blueprint $table) {
@@ -105,8 +105,8 @@ return new class extends Migration
             $table->timestamp('berlaku_mulai')->nullable();
             $table->foreignId('dibuat_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['pkl_period_id', 'versi']);
-            $table->index(['pkl_period_id', 'aktif']);
+            $table->unique(['pkl_period_id', 'versi'], 'grading_period_version_uq');
+            $table->index(['pkl_period_id', 'aktif'], 'grading_period_active_idx');
         });
 
         if (!Schema::hasTable('sidang_results')) Schema::create('sidang_results', function (Blueprint $table) {
@@ -125,9 +125,9 @@ return new class extends Migration
             $table->timestamp('difinalisasi_at')->nullable();
             $table->foreignId('difinalisasi_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['pkl_period_id', 'siswa_id']);
+            $table->unique(['pkl_period_id', 'siswa_id'], 'sidang_result_period_siswa_uq');
             $table->unique('jadwal_sidang_id');
-            $table->index(['pkl_period_id', 'status']);
+            $table->index(['pkl_period_id', 'status'], 'sidang_result_period_status_idx');
         });
 
         if (!Schema::hasTable('sidang_audit_logs')) Schema::create('sidang_audit_logs', function (Blueprint $table) {
@@ -141,7 +141,7 @@ return new class extends Migration
             $table->json('sesudah')->nullable();
             $table->text('alasan')->nullable();
             $table->timestamps();
-            $table->index(['pkl_period_id', 'aksi', 'created_at']);
+            $table->index(['pkl_period_id', 'aksi', 'created_at'], 'sidang_audit_period_action_idx');
         });
 
         Schema::table('jadwal_sidangs', function (Blueprint $table) {

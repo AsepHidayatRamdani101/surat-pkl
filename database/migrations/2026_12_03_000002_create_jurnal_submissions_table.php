@@ -21,8 +21,8 @@ return new class extends Migration
             $table->foreignId('disetujui_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->text('catatan_guru')->nullable();
             $table->timestamps();
-            $table->unique(['pkl_period_id', 'siswa_id', 'bulan', 'tahun']);
-            $table->index(['pkl_period_id', 'status']);
+            $table->unique(['pkl_period_id', 'siswa_id', 'bulan', 'tahun'], 'jurnal_submit_period_month_uq');
+            $table->index(['pkl_period_id', 'status'], 'jurnal_submit_period_status_idx');
         });
     }
 

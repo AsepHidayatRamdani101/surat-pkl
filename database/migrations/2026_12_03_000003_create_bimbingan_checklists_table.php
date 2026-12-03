@@ -16,8 +16,8 @@ return new class extends Migration
             $table->json('items');
             $table->foreignId('diperbarui_oleh')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['pkl_period_id', 'siswa_id']);
-            $table->index(['pembimbing_id', 'pkl_period_id']);
+            $table->unique(['pkl_period_id', 'siswa_id'], 'bim_check_period_siswa_uq');
+            $table->index(['pembimbing_id', 'pkl_period_id'], 'bim_check_guru_period_idx');
         });
     }
 

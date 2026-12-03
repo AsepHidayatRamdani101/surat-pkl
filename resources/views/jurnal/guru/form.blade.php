@@ -30,6 +30,12 @@
     <div class="container-fluid pt-3">
         @include('jurnal.partials.alerts')
 
+        @if(!$canInputDirect && !$hasExistingData && !$submission)
+            <div class="alert alert-info"><i class="fas fa-info-circle mr-1"></i>Anda dapat melihat jurnal siswa. Untuk membuat nilai tanpa menunggu pengajuan siswa, admin harus mengaktifkan izin input langsung untuk akun Anda.</div>
+        @elseif(!$canInputDirect)
+            <div class="alert alert-secondary"><i class="fas fa-user-edit mr-1"></i>Anda dapat mengedit data jurnal yang sudah ada dan memproses pengajuan siswa. Input langsung tanpa pengajuan memerlukan izin admin.</div>
+        @endif
+
         @if($submission?->status === 'pending')
             <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap">
                 <div class="w-100 mb-2"><i class="fas fa-clock mr-1"></i>Siswa mengirim nilai bulan ini pada {{ optional($submission->dikirim_at)->format('d/m/Y H:i') }}. Periksa nilai di bawah, lalu setujui agar masuk ke jurnal resmi.</div>
@@ -79,7 +85,7 @@
                                         <td class="pl-4"><div class="aspect-number">{{ $loop->iteration }}</div></td>
                                         <td class="font-weight-600">{{ $aspect->nama_aspek }}</td>
                                         <td>
-                                            <input type="number" name="aspek[{{ $aspect->id }}]" min="0" max="100" step="0.01" class="form-control nilai-input" placeholder="-" value="{{ old('aspek.'.$aspect->id, $submittedAspect['nilai'] ?? $aspectScore->nilai) }}">
+                                            <input type="number" name="aspek[{{ $aspect->id }}]" min="0" max="100" step="0.01" class="form-control nilai-input" placeholder="-" value="{{ old('aspek.'.$aspect->id, $submittedAspect['nilai'] ?? $aspectScore->nilai) }}" @disabled(!$canEditCurrent)>
                                         </td>
                                     </tr>
                                 @empty
@@ -94,15 +100,15 @@
             <div class="card jurnal-card mb-4">
                 <div class="card-body">
                     <label class="font-weight-bold">Catatan keseluruhan bulan ini <span class="text-muted font-weight-normal">(opsional)</span></label>
-                    <textarea name="catatan" id="catatan-umum" rows="3" class="form-control" placeholder="Tulis catatan umum penilaian...">{{ old('catatan', $scores->firstWhere('bulan', $month)?->catatan) }}</textarea>
+                    <textarea name="catatan" id="catatan-umum" rows="3" class="form-control" placeholder="Tulis catatan umum penilaian..." @disabled(!$canEditCurrent)>{{ old('catatan', $scores->firstWhere('bulan', $month)?->catatan) }}</textarea>
                     <div class="mt-2"><span class="small text-muted mr-2">Catatan cepat:</span><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="catatan-umum" data-note="Pelaksanaan jurnal dan sikap kerja sangat baik.">Sangat baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="catatan-umum" data-note="Pelaksanaan jurnal sudah baik dan konsisten.">Baik</button><button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 quick-note" data-target="catatan-umum" data-note="Nilai jurnal sudah diperiksa dan dapat dilanjutkan.">Sudah diperiksa</button><button type="button" class="btn btn-sm btn-outline-secondary mb-1 quick-note" data-target="catatan-umum" data-note="Pertahankan kedisiplinan dan tingkatkan konsistensi pelaksanaan jurnal.">Perlu ditingkatkan</button></div>
                 </div>
             </div>
 
             <div class="d-flex justify-content-end mb-4 flex-wrap">
                 <a href="{{ route('jurnal.index') }}" class="btn btn-light border mr-2 mb-2">Batal</a>
-                <button name="aksi" value="draft" class="btn btn-outline-primary mr-2 mb-2"><i class="fas fa-save mr-1"></i>Simpan Draft</button>
-                <button name="aksi" value="finalize" class="btn btn-primary mb-2"><i class="fas fa-lock mr-1"></i>Finalisasi Nilai</button>
+                <button name="aksi" value="draft" class="btn btn-outline-primary mr-2 mb-2" @disabled(!$canEditCurrent)><i class="fas fa-save mr-1"></i>Simpan Draft</button>
+                <button name="aksi" value="finalize" class="btn btn-primary mb-2" @disabled(!$canEditCurrent)><i class="fas fa-lock mr-1"></i>Finalisasi Nilai</button>
             </div>
         </form>
     </div>

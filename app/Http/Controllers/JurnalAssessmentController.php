@@ -42,7 +42,7 @@ class JurnalAssessmentController extends Controller
         }
 
         if ($role === 'pembimbing') {
-            $pembimbing = $this->authorizedPembimbing();
+            $pembimbing = $this->currentPembimbing();
             $assigned = $this->assignedStudents($pembimbing->id);
             $students = (clone $assigned)->with([
                 'kelas',
@@ -78,7 +78,7 @@ class JurnalAssessmentController extends Controller
     public function edit(Siswa $siswa)
     {
         abort_unless(auth()->user()->role === 'pembimbing', 403);
-        $pembimbing = $this->authorizedPembimbing();
+        $pembimbing = $this->currentPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $period = $this->service->activePeriod();
         $month = (int) request('bulan', 9);
@@ -87,7 +87,11 @@ class JurnalAssessmentController extends Controller
         $aspects = $this->service->aspectsFor($siswa);
         $aspectScores = $this->service->aspectScoresFor($siswa, $pembimbing->id, $period, $month);
         $submission = JurnalSubmission::where('pkl_period_id', $period->id)->where('siswa_id', $siswa->id)->where('bulan', $month)->where('tahun', 2026)->first();
-        return view('jurnal.guru.form', compact('period', 'siswa', 'scores', 'aspects', 'aspectScores', 'pembimbing', 'month', 'submission'));
+        $hasExistingData = $scores->get($month)?->exists
+            || $aspectScores->contains(fn ($score) => $score->exists);
+        $canInputDirect = (bool) $pembimbing->boleh_input_jurnal;
+        $canEditCurrent = $canInputDirect || $hasExistingData || (bool) $submission;
+        return view('jurnal.guru.form', compact('period', 'siswa', 'scores', 'aspects', 'aspectScores', 'pembimbing', 'month', 'submission', 'hasExistingData', 'canInputDirect', 'canEditCurrent'));
     }
 
     public function studentSubmit(Request $request)
@@ -106,9 +110,10 @@ class JurnalAssessmentController extends Controller
     public function save(Request $request, Siswa $siswa)
     {
         abort_unless(auth()->user()->role === 'pembimbing', 403);
-        $pembimbing = $this->authorizedPembimbing();
+        $pembimbing = $this->currentPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $data = $request->validate(['bulan' => ['required', 'integer', 'in:9,10,11'], 'aspek' => ['array'], 'catatan_aspek' => ['array'], 'catatan' => ['nullable', 'string', 'max:5000'], 'aksi' => ['required', 'in:draft,finalize']]);
+        $this->assertCanEditJournal($siswa, $pembimbing, (int) $data['bulan']);
         $this->service->saveMonthlyAspects($siswa, $pembimbing->id, (int) $data['bulan'], $data, $data['aksi'] === 'finalize' ? 'finalize' : 'draft', auth()->id());
         return redirect()->route('jurnal.edit', ['siswa' => $siswa, 'bulan' => (int) $data['bulan']])
             ->with('success', $data['aksi'] === 'finalize' ? 'Nilai jurnal berhasil difinalisasi.' : 'Draft nilai jurnal berhasil disimpan.');
@@ -117,7 +122,7 @@ class JurnalAssessmentController extends Controller
     public function approve(Request $request, Siswa $siswa)
     {
         abort_unless(auth()->user()->role === 'pembimbing', 403);
-        $pembimbing = $this->authorizedPembimbing();
+        $pembimbing = $this->currentPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $data = $request->validate([
             'bulan' => ['required', 'integer', 'in:9,10,11'],
@@ -251,16 +256,35 @@ class JurnalAssessmentController extends Controller
 
     private function currentSiswa(): Siswa { return Siswa::where('nis', (string) auth()->user()->username)->firstOrFail(); }
     private function currentPembimbing(): Pembimbing { return Pembimbing::where('nip_pembimbing', (string) auth()->user()->username)->firstOrFail(); }
-    private function authorizedPembimbing(): Pembimbing
+    private function assertCanEditJournal(Siswa $siswa, Pembimbing $pembimbing, int $month): void
     {
-        $pembimbing = $this->currentPembimbing();
+        if ($pembimbing->boleh_input_jurnal) return;
+
+        $period = $this->service->activePeriod();
+        $hasSubmission = JurnalSubmission::where('pkl_period_id', $period->id)
+            ->where('siswa_id', $siswa->id)
+            ->where('bulan', $month)
+            ->where('tahun', 2026)
+            ->exists();
+        $hasExistingData = JurnalScore::where('pkl_period_id', $period->id)
+            ->where('siswa_id', $siswa->id)
+            ->where('bulan', $month)
+            ->where('tahun', 2026)
+            ->exists()
+            || JurnalAspectScore::where('pkl_period_id', $period->id)
+            ->where('siswa_id', $siswa->id)
+            ->where('bulan', $month)
+            ->where('tahun', 2026)
+            ->exists();
+
         abort_unless(
-            $pembimbing->boleh_input_jurnal,
+            $hasSubmission || $hasExistingData,
             403,
-            'Anda belum mendapat izin dari admin untuk menginput nilai jurnal PKL.'
+            'Guru ini hanya dapat mengedit jurnal yang sudah diajukan siswa. Minta admin mengaktifkan izin input langsung untuk membuat nilai baru.'
         );
 
-        return $pembimbing;
+        // Guru tanpa izin tetap boleh mengoreksi data yang sudah ada atau
+        // mengolah pengajuan siswa; izin khusus hanya untuk input langsung.
     }
     private function assignedStudents(int $pembimbingId)
     {

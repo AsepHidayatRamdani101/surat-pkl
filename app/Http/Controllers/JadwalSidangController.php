@@ -552,6 +552,8 @@ class JadwalSidangController extends Controller
 
             foreach ($studentsByTeacher as $pembimbingId => $teacherStudents) {
                 $pembimbingId = (int) $pembimbingId;
+                $teacher = Pembimbing::with('jurusan')->find($pembimbingId);
+                abort_unless($teacher, 422, 'Data guru pembimbing tidak ditemukan.');
                 $assignedRoomId = null;
                 $tanggal = null;
                 $mulai = null;
@@ -566,7 +568,7 @@ class JadwalSidangController extends Controller
                     : null;
                 $candidateRooms = $existingRoomId
                     ? collect([(int) $existingRoomId])
-                    : $ruanganIds;
+                    : $this->preferredGenerationRooms($teacher, $ruanganIds);
 
                 for ($offsetHari = 0; $offsetHari <= $tanggalAwal->diffInDays($tanggalAkhir) && !$tanggal; $offsetHari++) {
                     $candidateDate = $tanggalAwal->copy()->addDays($offsetHari);
@@ -738,6 +740,57 @@ class JadwalSidangController extends Controller
 
             return $awalLama->lt($akhir) && $akhirLama->gt($mulai);
         });
+    }
+
+    private function preferredGenerationRooms(Pembimbing $teacher, $selectedRoomIds)
+    {
+        $rooms = RuanganSidang::whereIn('id', $selectedRoomIds->filter())->get()->keyBy('id');
+        $ordered = $selectedRoomIds->map(fn ($id) => $id === null ? null : (int) $id)->unique()->values();
+        $isProductive = $teacher->jenis_guru === 'guru_produktif';
+        $isAdaptive = $teacher->jenis_guru === 'adaptif_normatif';
+
+        if (!$isProductive && !$isAdaptive) return $ordered;
+
+        $gor = $ordered->filter(fn ($id) => $this->isRoomNamed($rooms->get($id)?->nama_ruangan, ['gor']))->values();
+        $workshops = $ordered->filter(fn ($id) => $this->isRoomNamed($rooms->get($id)?->nama_ruangan, ['lab', 'bengkel']))->values();
+
+        if ($isAdaptive) {
+            // Guru adaptif-normatif diprioritaskan ke GOR. Bila GOR telah
+            // ditempati kelompok lain pada hari tersebut, algoritma akan
+            // mencoba lab/bengkel berikutnya.
+            return $gor->merge($workshops)->merge($ordered->diff($gor)->diff($workshops))->values();
+        }
+
+        $jurusan = strtolower(trim((string) ($teacher->jurusan?->kode_jurusan ?: $teacher->jurusan?->nama_jurusan)));
+        $productiveRoom = $ordered->filter(function ($id) use ($rooms, $jurusan) {
+            $roomName = strtolower((string) $rooms->get($id)?->nama_ruangan);
+            if ($jurusan === '') return false;
+
+            $aliases = match (true) {
+                str_contains($jurusan, 'tkj') || str_contains($jurusan, 'teknik komputer') => ['tkj', 'rps'],
+                str_contains($jurusan, 'tkr') || str_contains($jurusan, 'kendaraan ringan') => ['tkr'],
+                str_contains($jurusan, 'dkv') || str_contains($jurusan, 'desain komunikasi') => ['dkv'],
+                str_contains($jurusan, 'mplb') || str_contains($jurusan, 'manajemen perkantoran') => ['mp', 'mplb'],
+                default => [],
+            };
+            if (collect($aliases)->contains(fn ($alias) => str_contains($roomName, $alias))) return true;
+
+            // Nama ruang seperti "RPS TKJ", "Bengkel TKR", "Lab DKV",
+            // atau "Lab MP" akan mengikuti jurusan guru produktif.
+            $tokens = preg_split('/[^a-z0-9]+/i', $jurusan, -1, PREG_SPLIT_NO_EMPTY);
+            return collect($tokens)->contains(fn ($token) => strlen($token) >= 2 && str_contains($roomName, $token));
+        })->values();
+        $otherWorkspaces = $workshops->diff($productiveRoom)->values();
+
+        // Ruang jurusan sendiri paling utama, lalu lab/bengkel lain sebagai
+        // cadangan apabila ruang utama penuh, kemudian ruang lain terpilih.
+        return $productiveRoom->merge($otherWorkspaces)->merge($ordered->diff($productiveRoom)->diff($otherWorkspaces))->values();
+    }
+
+    private function isRoomNamed(?string $name, array $keywords): bool
+    {
+        $normalized = strtolower((string) $name);
+        return collect($keywords)->contains(fn ($keyword) => str_contains($normalized, strtolower($keyword)));
     }
 
     private function validateJadwal(Request $request): array

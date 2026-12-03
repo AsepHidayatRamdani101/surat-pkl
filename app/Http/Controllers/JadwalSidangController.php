@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\JadwalSidang;
+use App\Models\BimbinganChecklist;
+use App\Models\JurnalScore;
 use App\Models\Pembimbing;
 use App\Models\PklPeriod;
 use App\Models\RuanganSidang;
@@ -10,6 +12,7 @@ use App\Models\Siswa;
 use App\Support\JamKerjaSidang;
 use App\Support\RoleRegistry;
 use App\Services\SidangScheduleService;
+use App\Services\BimbinganService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -450,7 +453,6 @@ class JadwalSidangController extends Controller
         $data = $request->validate([
             'jenis' => ['required', Rule::in(['bimbingan', 'sidang'])],
             'tanggal_mulai' => 'required|date|after_or_equal:today',
-            'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
             'durasi_menit' => 'required|integer|min:10|max:240',
@@ -476,12 +478,13 @@ class JadwalSidangController extends Controller
         $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
         $ruanganIds = collect($data['ruangan_ids'] ?? [null])->map(fn ($id) => $id ? (int) $id : null)->values();
         $tanggalAwal = Carbon::parse($data['tanggal_mulai'])->startOfDay();
-        $tanggalAkhir = Carbon::parse($data['tanggal_selesai'])->startOfDay();
+        $tanggalAkhir = $tanggalAwal->copy()->addDays(365);
         $jamMulaiHari = $data['jam_mulai'];
         $jamAkhirHari = $data['jam_selesai'];
         $durasi = $jenis === 'sidang' ? JadwalSidang::DURASI_SIDANG_MENIT : (int) $data['durasi_menit'];
         $jeda = (int) ($data['jeda_menit'] ?? 0);
         $dibuat = 0;
+        $dilewatiBelumSiap = [];
         $tanggalTerakhir = null;
         $progressKey = $this->generationProgressKey($data['progress_token']);
         Cache::put($progressKey, [
@@ -493,7 +496,7 @@ class JadwalSidangController extends Controller
         ], now()->addMinutes(30));
 
         try {
-            DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $tanggalAkhir, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, $progressKey, &$dibuat, &$tanggalTerakhir) {
+            DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $tanggalAkhir, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, $progressKey, &$dibuat, &$tanggalTerakhir, &$dilewatiBelumSiap) {
             if ($jenis === 'sidang') {
                 RuanganSidang::whereIn('id', $ruanganIds->filter())->lockForUpdate()->get();
             }
@@ -514,7 +517,21 @@ class JadwalSidangController extends Controller
                 ->orderBy('nama_siswa')
                 ->get();
 
-            abort_if($siswaList->isEmpty(), 422, 'Semua siswa sudah memiliki jadwal ' . $jenis . '.');
+            if ($jenis === 'sidang') {
+                $kesiapan = $this->sidangEligibility($siswaList, $period);
+                $siswaList = $siswaList->filter(function ($siswa) use ($kesiapan, &$dilewatiBelumSiap) {
+                    $reason = $kesiapan[$siswa->id] ?? null;
+                    if ($reason) {
+                        $dilewatiBelumSiap[$siswa->id] = $siswa->nama_siswa . ' (' . $reason . ')';
+                        return false;
+                    }
+                    return true;
+                })->values();
+            }
+
+            abort_if($siswaList->isEmpty(), 422, $jenis === 'sidang' && $dilewatiBelumSiap
+                ? 'Tidak ada siswa yang siap dijadwalkan. Checklist bimbingan 12 item dan jurnal final September–November wajib lengkap. Siswa dilewati: ' . implode(', ', array_values($dilewatiBelumSiap)) . '.'
+                : 'Semua siswa sudah memiliki jadwal ' . $jenis . '.');
 
             $tanpaPembimbing = $siswaList->filter(fn ($siswa) => !$this->pembimbingUntukSiswa($siswa));
             abort_if($tanpaPembimbing->isNotEmpty(), 422, 'Ada siswa yang belum memiliki guru pembimbing: ' . $tanpaPembimbing->pluck('nama_siswa')->take(5)->implode(', ') . '.');
@@ -525,7 +542,8 @@ class JadwalSidangController extends Controller
                 'percentage' => 5,
                 'processed' => 0,
                 'total' => $total,
-                'message' => "Mulai menyusun jadwal untuk {$total} siswa...",
+                'message' => "Mulai menyusun jadwal untuk {$total} siswa..."
+                    . (count($dilewatiBelumSiap) ? ' ' . count($dilewatiBelumSiap) . ' siswa belum memenuhi syarat dan dilewati.' : ''),
             ], now()->addMinutes(30));
 
             $terpakai = JadwalSidang::where('status', '!=', 'dibatalkan')
@@ -700,7 +718,8 @@ class JadwalSidangController extends Controller
 
         return response()->json([
             'success' => true,
-                'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} otomatis dari {$tanggalAwal->format('d/m/Y')} sampai {$tanggalTerakhir?->format('d/m/Y')} tanpa bentrok guru dan ruangan.",
+                'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} otomatis dari {$tanggalAwal->format('d/m/Y')} sampai {$tanggalTerakhir?->format('d/m/Y')} tanpa bentrok guru dan ruangan."
+                    . (count($dilewatiBelumSiap) ? ' ' . count($dilewatiBelumSiap) . ' siswa dilewati karena checklist atau jurnal belum lengkap.' : ''),
         ]);
     }
 
@@ -1012,6 +1031,9 @@ class JadwalSidangController extends Controller
         abort_if($siswaIds->isEmpty(), 422, 'Tidak ada siswa bimbingan Anda yang belum dijadwalkan sidang.');
 
         $siswaList = Siswa::whereIn('id', $siswaIds)->orderBy('kelas_id')->orderBy('nama_siswa')->get(['id']);
+        $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
+        $eligibility = $this->sidangEligibility($siswaList, $period);
+        abort_if($eligibility, 422, 'Siswa belum dapat mengikuti sidang: ' . implode(', ', array_values($eligibility)) . '. Checklist 12 item dan jurnal final September–November wajib lengkap.');
         $jumlah = $siswaList->count();
         $ruanganId = (int) $data['ruangan_sidang_id'];
 
@@ -1084,6 +1106,51 @@ class JadwalSidangController extends Controller
             ->map(fn ($id) => (int) $id)
             ->diff($sudah)
             ->values();
+    }
+
+    /**
+     * Sidang hanya boleh dibuat untuk siswa dengan checklist bimbingan penuh
+     * dan nilai jurnal resmi (final) untuk September, Oktober, dan November.
+     * Mengembalikan daftar alasan per siswa yang belum memenuhi syarat.
+     */
+    private function sidangEligibility($students, PklPeriod $period): array
+    {
+        $studentIds = collect($students)->pluck('id')->map(fn ($id) => (int) $id)->values();
+        if ($studentIds->isEmpty()) return [];
+
+        $checklists = BimbinganChecklist::where('pkl_period_id', $period->id)
+            ->whereIn('siswa_id', $studentIds)
+            ->get()
+            ->keyBy('siswa_id');
+        $journalMonths = JurnalScore::where('pkl_period_id', $period->id)
+            ->whereIn('siswa_id', $studentIds)
+            ->where('tahun', 2026)
+            ->whereIn('bulan', [9, 10, 11])
+            ->where('status', 'final')
+            ->whereNotNull('nilai')
+            ->get()
+            ->groupBy('siswa_id');
+
+        $names = collect($students)->keyBy('id')->map(fn ($student) => $student->nama_siswa ?? ('Siswa #' . $student->id));
+        $ineligible = [];
+        foreach ($studentIds as $studentId) {
+            $reasons = [];
+            $items = $checklists->get($studentId)?->items ?? [];
+            foreach (BimbinganService::CHECKLIST_ITEMS as $itemId => $_label) {
+                if (!filter_var($items[$itemId] ?? $items[(string) $itemId] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                    $reasons[] = 'checklist belum lengkap';
+                    break;
+                }
+            }
+            if ($journalMonths->get($studentId, collect())->pluck('bulan')->unique()->count() < 3) {
+                $reasons[] = 'jurnal September–November belum final/lengkap';
+            }
+            if ($reasons) {
+                $ineligible[$studentId] = $names->get($studentId) . ': ' . implode(' dan ', $reasons);
+            }
+        }
+
+        return $ineligible;
     }
 
     /**

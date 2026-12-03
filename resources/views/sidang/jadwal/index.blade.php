@@ -237,14 +237,6 @@
                                             required>
                                     </div>
                                     <div class="col-md-6 form-group">
-                                        <label>Tanggal Selesai <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control" name="tanggal_selesai" id="gen_tanggal_selesai"
-                                            required>
-                                        <small class="form-text text-muted">Jadwal hanya dibuat dalam rentang ini.</small>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-6 form-group">
                                         <label>Durasi per Siswa (menit) <span class="text-danger">*</span></label>
                                         <input type="number" class="form-control" name="durasi_menit" id="gen_durasi"
                                             value="30" min="10" max="240" required>
@@ -921,7 +913,6 @@
                 $('#formGenerate')[0].reset();
                 $('#gen_jenis').val('sidang').trigger('change');
                 $('#gen_tanggal').val('');
-                $('#gen_tanggal_selesai').val('');
                 $('#gen_jam_mulai').val('08:00');
                 $('#gen_jam_selesai').val('15:00');
                 $('#gen_jeda').val('5');
@@ -930,13 +921,6 @@
                 $('#generateProgressBar').css('width', '0%').attr('aria-valuenow', 0).text('0%');
                 $('#generateProgressPercent').text('0%');
                 $('#modalGenerate').modal('show');
-            });
-
-            $('#gen_tanggal').on('change', function () {
-                $('#gen_tanggal_selesai').attr('min', $(this).val());
-                if (!$('#gen_tanggal_selesai').val() || $('#gen_tanggal_selesai').val() < $(this).val()) {
-                    $('#gen_tanggal_selesai').val($(this).val());
-                }
             });
 
             let generateRunning = false;
@@ -981,7 +965,6 @@
                 $.post('{{ route('sidang.jadwal.generate') }}', {
                         jenis: $('#gen_jenis').val(),
                         tanggal_mulai: $('#gen_tanggal').val(),
-                        tanggal_selesai: $('#gen_tanggal_selesai').val(),
                         jam_mulai: $('#gen_jam_mulai').val(),
                         jam_selesai: $('#gen_jam_selesai').val(),
                         durasi_menit: $('#gen_durasi').val(),

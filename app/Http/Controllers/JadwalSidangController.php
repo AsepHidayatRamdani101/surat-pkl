@@ -15,7 +15,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Yajra\DataTables\Facades\DataTables;
+use Throwable;
 
 class JadwalSidangController extends Controller
 {
@@ -408,6 +410,7 @@ class JadwalSidangController extends Controller
             'ruangan_ids.*' => 'nullable|exists:ruangan_sidangs,id',
             'lewati_akhir_pekan' => 'nullable|boolean',
             'timpa_jadwal' => 'nullable|boolean',
+            'progress_token' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
         ]);
 
         $jenis = $data['jenis'];
@@ -430,8 +433,17 @@ class JadwalSidangController extends Controller
         $jeda = (int) ($data['jeda_menit'] ?? 0);
         $dibuat = 0;
         $tanggalTerakhir = null;
+        $progressKey = $this->generationProgressKey($data['progress_token']);
+        Cache::put($progressKey, [
+            'status' => 'preparing',
+            'percentage' => 2,
+            'processed' => 0,
+            'total' => 0,
+            'message' => 'Menyiapkan data siswa dan jadwal...',
+        ], now()->addMinutes(30));
 
-        DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, &$dibuat, &$tanggalTerakhir) {
+        try {
+            DB::transaction(function () use ($data, $jenis, $period, $ruanganIds, $tanggalAwal, $jamMulaiHari, $jamAkhirHari, $durasi, $jeda, $lewatiAkhirPekan, $progressKey, &$dibuat, &$tanggalTerakhir) {
             if ($jenis === 'sidang') {
                 RuanganSidang::whereIn('id', $ruanganIds->filter())->lockForUpdate()->get();
             }
@@ -456,6 +468,15 @@ class JadwalSidangController extends Controller
 
             $tanpaPembimbing = $siswaList->filter(fn ($siswa) => !$this->pembimbingUntukSiswa($siswa));
             abort_if($tanpaPembimbing->isNotEmpty(), 422, 'Ada siswa yang belum memiliki guru pembimbing: ' . $tanpaPembimbing->pluck('nama_siswa')->take(5)->implode(', ') . '.');
+
+            $total = $siswaList->count();
+            Cache::put($progressKey, [
+                'status' => 'running',
+                'percentage' => 5,
+                'processed' => 0,
+                'total' => $total,
+                'message' => "Mulai menyusun jadwal untuk {$total} siswa...",
+            ], now()->addMinutes(30));
 
             $terpakai = JadwalSidang::where('status', '!=', 'dibatalkan')
                 ->whereDate('tanggal', '>=', $tanggalAwal->toDateString())
@@ -516,13 +537,58 @@ class JadwalSidangController extends Controller
                 }
 
                 abort_unless($berhasil, 422, 'Sistem tidak menemukan slot kosong untuk ' . $siswa->nama_siswa . ' dalam 365 hari ke depan.');
+
+                Cache::put($progressKey, [
+                    'status' => 'running',
+                    'percentage' => min(95, 5 + (int) floor(($dibuat / $total) * 90)),
+                    'processed' => $dibuat,
+                    'total' => $total,
+                    'message' => "Menjadwalkan {$dibuat} dari {$total} siswa...",
+                ], now()->addMinutes(30));
             }
-        });
+            });
+        } catch (Throwable $exception) {
+            Cache::put($progressKey, [
+                'status' => 'failed',
+                'percentage' => 0,
+                'processed' => $dibuat,
+                'total' => 0,
+                'message' => $exception->getMessage(),
+            ], now()->addMinutes(10));
+            throw $exception;
+        }
+
+        Cache::put($progressKey, [
+            'status' => 'completed',
+            'percentage' => 100,
+            'processed' => $dibuat,
+            'total' => $dibuat,
+            'message' => "Selesai membuat {$dibuat} jadwal.",
+        ], now()->addMinutes(10));
 
         return response()->json([
             'success' => true,
             'message' => "Berhasil membuat {$dibuat} jadwal {$jenis} otomatis dari {$tanggalAwal->format('d/m/Y')} sampai {$tanggalTerakhir?->format('d/m/Y')} tanpa bentrok guru dan ruangan.",
         ]);
+    }
+
+    public function generationProgress(string $token)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+        abort_unless((bool) preg_match('/^[A-Za-z0-9_-]{1,100}$/', $token), 422);
+
+        return response()->json(Cache::get($this->generationProgressKey($token), [
+            'status' => 'waiting',
+            'percentage' => 0,
+            'processed' => 0,
+            'total' => 0,
+            'message' => 'Menunggu proses dimulai...',
+        ]));
+    }
+
+    private function generationProgressKey(string $token): string
+    {
+        return 'sidang-generation:' . auth()->id() . ':' . hash('sha256', $token);
     }
 
     private function validateJadwal(Request $request): array

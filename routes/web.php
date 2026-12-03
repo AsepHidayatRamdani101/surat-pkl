@@ -176,6 +176,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/sidang/jadwal/sidang', [JadwalSidangController::class, 'storeSidang'])->name('sidang.jadwal.sidang.store');
     Route::post('/sidang/jadwal/{jadwal}/batal', [JadwalSidangController::class, 'cancelSidang'])->name('sidang.jadwal.cancel');
     Route::post('/sidang/jadwal/generate', [JadwalSidangController::class, 'generate'])->name('sidang.jadwal.generate');
+    Route::get('/sidang/jadwal/generate/progress/{token}', [JadwalSidangController::class, 'generationProgress'])->name('sidang.jadwal.generate.progress');
     Route::post('/sidang/jadwal/atur-sidang', [JadwalSidangController::class, 'aturSidang'])->name('sidang.jadwal.atur-sidang');
     Route::post('/sidang/jadwal/buka-kunci', [JadwalSidangController::class, 'bukaKunci'])->name('sidang.jadwal.buka-kunci');
     Route::put('/sidang/jadwal/{id}', [JadwalSidangController::class, 'update'])->name('sidang.jadwal.update');

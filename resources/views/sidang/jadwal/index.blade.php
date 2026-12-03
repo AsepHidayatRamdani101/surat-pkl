@@ -284,10 +284,21 @@
                                         Hapus jadwal lama jenis ini & buat ulang semua
                                     </label>
                                 </div>
+                                <div id="generateProgress" class="mt-4 d-none" aria-live="polite">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <strong id="generateProgressMessage">Menyiapkan proses...</strong>
+                                        <strong id="generateProgressPercent">0%</strong>
+                                    </div>
+                                    <div class="progress" style="height: 22px;">
+                                        <div id="generateProgressBar" class="progress-bar progress-bar-striped progress-bar-animated"
+                                            role="progressbar" style="width: 0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</div>
+                                    </div>
+                                    <small id="generateProgressCount" class="text-muted">Menunggu proses dimulai...</small>
+                                </div>
                             </div>
                             <div class="modal-footer">
-                                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-primary">
+                                <button type="button" class="btn btn-outline-secondary generate-cancel" data-dismiss="modal">Batal</button>
+                                <button type="submit" class="btn btn-primary" id="generateSubmit">
                             <i class="fas fa-magic mr-1"></i> Generate
                                 </button>
                             </div>
@@ -902,11 +913,29 @@
                 $('#gen_jam_selesai').val('15:00');
                 $('#gen_jeda').val('5');
                 $('#gen_lewati_weekend').prop('checked', true);
+                $('#generateProgress').addClass('d-none');
+                $('#generateProgressBar').css('width', '0%').attr('aria-valuenow', 0).text('0%');
+                $('#generateProgressPercent').text('0%');
                 $('#modalGenerate').modal('show');
             });
 
+            let generateRunning = false;
+            let generatePoll = null;
+
+            function updateGenerateProgress(progress) {
+                const percentage = Math.max(0, Math.min(100, Number(progress.percentage) || 0));
+                $('#generateProgress').removeClass('d-none');
+                $('#generateProgressBar').css('width', percentage + '%').attr('aria-valuenow', percentage).text(percentage + '%');
+                $('#generateProgressPercent').text(percentage + '%');
+                $('#generateProgressMessage').text(progress.message || 'Proses berjalan...');
+                $('#generateProgressCount').text(progress.total > 0
+                    ? (progress.processed + ' dari ' + progress.total + ' siswa selesai')
+                    : 'Menyiapkan data...');
+            }
+
             $('#formGenerate').on('submit', function(e) {
                 e.preventDefault();
+                if (generateRunning) return;
                 const ruanganIds = $('.gen-ruangan:checked').map(function() {
                     return $(this).val();
                 }).get();
@@ -915,6 +944,19 @@
                     Swal.fire('Perhatian', 'Pilih minimal satu ruangan.', 'warning');
                     return;
                 }
+
+                const progressToken = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+                generateRunning = true;
+                $('#generateProgress').removeClass('d-none');
+                updateGenerateProgress({ percentage: 1, message: 'Mengirim permintaan generate...', processed: 0, total: 0 });
+                $('#generateSubmit').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
+                $('.generate-cancel, #modalGenerate .close').prop('disabled', true);
+                $('#formGenerate :input').not('#generateSubmit, .generate-cancel, #modalGenerate .close').prop('disabled', true);
+
+                const progressUrl = @json(url('/sidang/jadwal/generate/progress')) + '/' + progressToken;
+                generatePoll = window.setInterval(function() {
+                    $.get(progressUrl).done(updateGenerateProgress);
+                }, 750);
 
                 $.post('{{ route('sidang.jadwal.generate') }}', {
                         jenis: $('#gen_jenis').val(),
@@ -926,14 +968,25 @@
                         ruangan_ids: ruanganIds,
                         lewati_akhir_pekan: $('#gen_lewati_weekend').is(':checked') ? 1 : 0,
                         timpa_jadwal: $('#gen_timpa').is(':checked') ? 1 : 0,
+                        progress_token: progressToken,
                     })
                     .done(response => {
+                        updateGenerateProgress({ percentage: 100, message: 'Generate jadwal selesai.', processed: 1, total: 1 });
                         $('#modalGenerate').modal('hide');
                         table.ajax.reload();
                         Swal.fire('Berhasil', response.message, 'success');
                     })
                     .fail(xhr => Swal.fire('Gagal',
-                        xhr.responseJSON?.message || 'Jadwal tidak dapat digenerate.', 'error'));
+                        xhr.responseJSON?.message || 'Jadwal tidak dapat digenerate.', 'error'))
+                    .always(() => {
+                        generateRunning = false;
+                        if (generatePoll) window.clearInterval(generatePoll);
+                        generatePoll = null;
+                        $('#generateSubmit').prop('disabled', false).html('<i class="fas fa-magic mr-1"></i> Generate');
+                        $('.generate-cancel, #modalGenerate .close').prop('disabled', false);
+                        $('#formGenerate :input').prop('disabled', false);
+                        $('#gen_jenis').trigger('change');
+                    });
             });
         });
     </script>

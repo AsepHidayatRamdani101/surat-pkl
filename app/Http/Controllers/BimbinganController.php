@@ -93,6 +93,61 @@ class BimbinganController extends Controller
         return back()->with('success', 'Jadwal bimbingan berhasil dibuka.');
     }
 
+    public function updateSlot(Request $request, BimbinganSlot $slot)
+    {
+        abort_unless(auth()->user()->role === 'pembimbing', 403);
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'jam_mulai' => ['required', 'date_format:H:i'],
+            'jam_selesai' => ['required', 'date_format:H:i', 'after:jam_mulai'],
+            'kuota' => ['required', 'integer', 'min:1', 'max:200'],
+            'catatan' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $period = $this->service->activePeriod();
+        $pembimbing = $this->currentPembimbing();
+
+        abort_unless((int) $slot->pembimbing_id === (int) $pembimbing->id, 403);
+        abort_unless((int) $slot->pkl_period_id === (int) $period->id, 422, 'Jadwal bukan bagian dari periode PKL aktif.');
+
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $slot, $period, $pembimbing) {
+            $slot = BimbinganSlot::whereKey($slot->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $slot->pembimbing_id === (int) $pembimbing->id, 403);
+            abort_unless((int) $slot->pkl_period_id === (int) $period->id, 422);
+
+            $activeBookings = $slot->bookings()
+                ->whereIn('status', ['terpilih', 'selesai'])
+                ->lockForUpdate()
+                ->count();
+            if ((int) $data['kuota'] < $activeBookings) {
+                return ['field' => 'kuota', 'error' => "Kuota tidak boleh kurang dari {$activeBookings} siswa yang sudah terdaftar."];
+            }
+
+            $overlap = BimbinganSlot::where('pkl_period_id', $period->id)
+                ->where('pembimbing_id', $pembimbing->id)
+                ->where('id', '!=', $slot->id)
+                ->whereDate('tanggal', $data['tanggal'])
+                ->whereIn('status', ['terbuka', 'penuh'])
+                ->where('jam_mulai', '<', $data['jam_selesai'])
+                ->where('jam_selesai', '>', $data['jam_mulai'])
+                ->exists();
+            if ($overlap) {
+                return ['field' => 'tanggal', 'error' => 'Jadwal bimbingan bertabrakan dengan slot Anda yang lain.'];
+            }
+
+            $slot->update($data + [
+                'status' => $activeBookings >= (int) $data['kuota'] ? 'penuh' : 'terbuka',
+            ]);
+
+            return ['slot' => $slot];
+        });
+
+        if (isset($result['error'])) {
+            return back()->withErrors([$result['field'] => $result['error']])->withInput();
+        }
+
+        return back()->with('success', 'Jadwal bimbingan berhasil diperbarui.');
+    }
+
     public function book(Request $request, BimbinganSlot $slot)
     {
         abort_unless(auth()->user()->role === 'siswa', 403);

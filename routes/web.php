@@ -118,6 +118,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/bimbingan', [BimbinganController::class, 'index'])->name('bimbingan.index');
     Route::get('/bimbingan/riwayat', [BimbinganController::class, 'history'])->name('bimbingan.history');
     Route::post('/bimbingan/slot', [BimbinganController::class, 'storeSlot'])->name('bimbingan.slot.store');
+    Route::put('/bimbingan/slot/{slot}', [BimbinganController::class, 'updateSlot'])->name('bimbingan.slot.update');
     Route::post('/bimbingan/slot/{slot}/book', [BimbinganController::class, 'book'])->name('bimbingan.slot.book');
     Route::get('/bimbingan/slot/{slot}/siswa', [BimbinganController::class, 'students'])->name('bimbingan.slot.students');
     Route::get('/bimbingan/booking/{booking}/catatan/create', [BimbinganController::class, 'createLog'])->name('bimbingan.log.create');

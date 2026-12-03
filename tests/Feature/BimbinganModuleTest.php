@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BimbinganSlot;
+use App\Models\BimbinganBooking;
 use App\Models\Pembimbing;
 use App\Models\PklPeriod;
 use App\Models\Siswa;
@@ -80,6 +81,74 @@ class BimbinganModuleTest extends TestCase
         ]);
 
         $this->actingAs($teacherUser)->get(route('bimbingan.slot.students', $slot))->assertForbidden();
+    }
+
+    public function test_teacher_can_update_their_own_slot(): void
+    {
+        [$teacherUser, $teacher] = $this->makeAssignment();
+        $period = PklPeriod::create(['kode' => 'PKL-2026', 'nama' => 'PKL 2026', 'status' => 'aktif']);
+        $slot = BimbinganSlot::create([
+            'pkl_period_id' => $period->id, 'pembimbing_id' => $teacher->id,
+            'tanggal' => '2026-10-10', 'jam_mulai' => '09:00', 'jam_selesai' => '10:00',
+            'kuota' => 2, 'status' => 'terbuka',
+        ]);
+
+        $response = $this->actingAs($teacherUser)->put(route('bimbingan.slot.update', $slot), [
+            'tanggal' => '2026-10-11', 'jam_mulai' => '10:00', 'jam_selesai' => '11:00',
+            'kuota' => 3, 'catatan' => 'Membawa laporan.',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('bimbingan_slots', [
+            'id' => $slot->id, 'tanggal' => '2026-10-11', 'jam_mulai' => '10:00',
+            'jam_selesai' => '11:00', 'kuota' => 3, 'catatan' => 'Membawa laporan.',
+        ]);
+    }
+
+    public function test_teacher_cannot_reduce_quota_below_active_bookings(): void
+    {
+        [$teacherUser, $teacher, $student] = $this->makeAssignment();
+        $period = PklPeriod::create(['kode' => 'PKL-2026', 'nama' => 'PKL 2026', 'status' => 'aktif']);
+        $slot = BimbinganSlot::create([
+            'pkl_period_id' => $period->id, 'pembimbing_id' => $teacher->id,
+            'tanggal' => '2026-10-10', 'jam_mulai' => '09:00', 'jam_selesai' => '10:00',
+            'kuota' => 2, 'status' => 'terbuka',
+        ]);
+        BimbinganBooking::create([
+            'bimbingan_slot_id' => $slot->id, 'siswa_id' => $student->id,
+            'status' => 'terpilih', 'dibooking_at' => now(),
+        ]);
+        $secondStudent = Siswa::create([
+            'nis' => 'NIS-2', 'nama_siswa' => 'Siswa Kedua',
+            'kelas_id' => $student->kelas_id, 'status' => 'aktif',
+        ]);
+        BimbinganBooking::create([
+            'bimbingan_slot_id' => $slot->id, 'siswa_id' => $secondStudent->id,
+            'status' => 'selesai', 'dibooking_at' => now(),
+        ]);
+
+        $response = $this->actingAs($teacherUser)->put(route('bimbingan.slot.update', $slot), [
+            'tanggal' => '2026-10-10', 'jam_mulai' => '09:00', 'jam_selesai' => '10:00', 'kuota' => 1,
+        ]);
+
+        $response->assertSessionHasErrors('kuota');
+        $this->assertSame(2, $slot->fresh()->kuota);
+    }
+
+    public function test_teacher_cannot_update_another_teachers_slot(): void
+    {
+        [$teacherUser] = $this->makeAssignment();
+        $otherTeacher = Pembimbing::create(['nama_pembimbing' => 'Guru Lain', 'jabatan_pembimbing' => 'Guru', 'nip_pembimbing' => '222']);
+        $period = PklPeriod::create(['kode' => 'PKL-2026', 'nama' => 'PKL 2026', 'status' => 'aktif']);
+        $slot = BimbinganSlot::create([
+            'pkl_period_id' => $period->id, 'pembimbing_id' => $otherTeacher->id,
+            'tanggal' => '2026-10-10', 'jam_mulai' => '09:00', 'jam_selesai' => '10:00',
+            'kuota' => 2, 'status' => 'terbuka',
+        ]);
+
+        $this->actingAs($teacherUser)->put(route('bimbingan.slot.update', $slot), [
+            'tanggal' => '2026-10-11', 'jam_mulai' => '10:00', 'jam_selesai' => '11:00', 'kuota' => 3,
+        ])->assertForbidden();
     }
 
     private function makeAssignment(): array

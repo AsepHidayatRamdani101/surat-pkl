@@ -101,6 +101,40 @@ class BimbinganService
         });
     }
 
+    public function cancelBooking(BimbinganBooking $booking, string $actorRole, int $actorId): BimbinganBooking
+    {
+        return DB::transaction(function () use ($booking, $actorRole, $actorId) {
+            $booking = BimbinganBooking::query()
+                ->with('slot')
+                ->whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_if(!in_array($booking->status, ['terpilih'], true), 422, 'Pendaftaran bimbingan ini sudah tidak aktif.');
+
+            if ($actorRole === 'pembimbing') {
+                abort_unless((int) $booking->slot->pembimbing_id === $actorId, 403, 'Jadwal ini bukan milik Anda.');
+            } else {
+                abort_unless((int) $booking->siswa_id === $actorId, 403, 'Anda hanya dapat membatalkan pendaftaran sendiri.');
+            }
+
+            $booking->update([
+                'status' => 'dibatalkan',
+                'dibatalkan_at' => now(),
+                'dibatalkan_oleh' => auth()->id(),
+                'alasan_pembatalan' => $actorRole === 'pembimbing'
+                    ? 'Dikeluarkan oleh guru pembimbing.'
+                    : 'Dibatalkan oleh siswa.',
+            ]);
+
+            $slot = BimbinganSlot::query()->whereKey($booking->bimbingan_slot_id)->lockForUpdate()->firstOrFail();
+            $activeCount = $slot->bookings()->whereIn('status', ['terpilih', 'selesai'])->count();
+            $slot->update(['status' => $activeCount >= $slot->kuota ? 'penuh' : 'terbuka']);
+
+            return $booking;
+        });
+    }
+
     public function studentOverlap(BimbinganSlot $slot, int $siswaId): ?BimbinganSlot
     {
         return BimbinganSlot::query()

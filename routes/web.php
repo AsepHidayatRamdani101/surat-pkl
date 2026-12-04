@@ -119,8 +119,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/bimbingan/riwayat', [BimbinganController::class, 'history'])->name('bimbingan.history');
     Route::post('/bimbingan/slot', [BimbinganController::class, 'storeSlot'])->name('bimbingan.slot.store');
     Route::put('/bimbingan/slot/{slot}', [BimbinganController::class, 'updateSlot'])->name('bimbingan.slot.update');
-    Route::post('/bimbingan/slot/{slot}/book', [BimbinganController::class, 'book'])->name('bimbingan.slot.book');
-    Route::get('/bimbingan/slot/{slot}/siswa', [BimbinganController::class, 'students'])->name('bimbingan.slot.students');
+     Route::post('/bimbingan/slot/{slot}/book', [BimbinganController::class, 'book'])->name('bimbingan.slot.book');
+     Route::get('/bimbingan/slot/{slot}/siswa', [BimbinganController::class, 'students'])->name('bimbingan.slot.students');
+     Route::delete('/bimbingan/booking/{booking}', [BimbinganController::class, 'cancelBooking'])->name('bimbingan.booking.cancel');
     Route::get('/bimbingan/booking/{booking}/catatan/create', [BimbinganController::class, 'createLog'])->name('bimbingan.log.create');
     Route::post('/bimbingan/booking/{booking}/catatan', [BimbinganController::class, 'storeLog'])->name('bimbingan.log.store');
     Route::patch('/bimbingan/catatan/{log}/status', [BimbinganController::class, 'updateLogStatus'])->name('bimbingan.log.status');

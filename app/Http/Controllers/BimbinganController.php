@@ -156,6 +156,24 @@ class BimbinganController extends Controller
         return back()->with('success', 'Anda berhasil mendaftar pada jadwal bimbingan.');
     }
 
+    public function cancelBooking(BimbinganBooking $booking)
+    {
+        $role = auth()->user()->role;
+        abort_unless(in_array($role, ['pembimbing', 'siswa'], true), 403);
+
+        if ($role === 'pembimbing') {
+            $actorId = (int) $this->currentPembimbing()->id;
+        } else {
+            $actorId = (int) $this->currentSiswa()->id;
+        }
+
+        $this->service->cancelBooking($booking, $role, $actorId);
+
+        return back()->with('success', $role === 'pembimbing'
+            ? 'Siswa berhasil dikeluarkan dari jadwal bimbingan.'
+            : 'Jadwal bimbingan berhasil dibatalkan.');
+    }
+
     public function students(BimbinganSlot $slot)
     {
         abort_unless(in_array(auth()->user()->role, ['pembimbing', 'panitia'], true), 403);

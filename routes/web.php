@@ -179,8 +179,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/sidang/jadwal/{jadwal}/batal', [JadwalSidangController::class, 'cancelSidang'])->name('sidang.jadwal.cancel');
     Route::post('/sidang/jadwal/generate', [JadwalSidangController::class, 'generate'])->name('sidang.jadwal.generate');
     Route::get('/sidang/jadwal/generate/progress/{token}', [JadwalSidangController::class, 'generationProgress'])->name('sidang.jadwal.generate.progress');
-    Route::post('/sidang/jadwal/atur-sidang', [JadwalSidangController::class, 'aturSidang'])->name('sidang.jadwal.atur-sidang');
-    Route::post('/sidang/jadwal/buka-kunci', [JadwalSidangController::class, 'bukaKunci'])->name('sidang.jadwal.buka-kunci');
+     Route::post('/sidang/jadwal/atur-sidang', [JadwalSidangController::class, 'aturSidang'])->name('sidang.jadwal.atur-sidang');
+     Route::delete('/sidang/jadwal/{id}/bimbingan', [JadwalSidangController::class, 'cancelBimbingan'])->name('sidang.jadwal.bimbingan.cancel');
+     Route::post('/sidang/jadwal/buka-kunci', [JadwalSidangController::class, 'bukaKunci'])->name('sidang.jadwal.buka-kunci');
     Route::put('/sidang/jadwal/{id}', [JadwalSidangController::class, 'update'])->name('sidang.jadwal.update');
   Route::post('/sidang/jadwal/bulk-delete', [JadwalSidangController::class, 'bulkDestroy'])->name('sidang.jadwal.bulk-delete');
   Route::post('/sidang/jadwal/reset-all', [JadwalSidangController::class, 'resetAll'])->name('sidang.jadwal.reset-all');

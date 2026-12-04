@@ -167,12 +167,20 @@ class JadwalSidangController extends Controller
                 ? '<span class="badge badge-success">Terkunci</span>'
                 : '<span class="badge badge-secondary">Terbuka</span>'))
             ->addColumn('aksi', function ($item) use ($user) {
-                if (!in_array($user->role, ['panitia', 'pembimbing'], true)) {
+                if (!in_array($user->role, ['panitia', 'pembimbing', 'siswa'], true)) {
                     return '';
                 }
 
                 if ($item->status === 'dibatalkan') {
                     return '<span class="text-muted">-</span>';
+                }
+
+                if ($item->jenis === 'bimbingan' && $item->id && in_array($user->role, ['pembimbing', 'siswa'], true)) {
+                    $label = $user->role === 'pembimbing' ? 'Keluarkan Siswa' : 'Batalkan Bimbingan';
+                    return '<button type="button" class="btn btn-outline-danger btn-sm btnCancelBimbingan" title="' . $label . '"
+                        data-id="' . $item->id . '" data-label="' . e($label) . '">
+                        <i class="fas fa-user-times mr-1"></i>' . $label . '
+                    </button>';
                 }
 
                 $resetSiswa = $user->role === 'panitia' && $item->id
@@ -423,6 +431,36 @@ class JadwalSidangController extends Controller
         $jadwal->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    public function cancelBimbingan($id)
+    {
+        $user = auth()->user();
+        abort_unless(in_array($user->role, ['pembimbing', 'siswa'], true), 403);
+
+        $jadwal = JadwalSidang::findOrFail($id);
+        abort_if($jadwal->jenis !== 'bimbingan', 422, 'Hanya jadwal bimbingan PKL yang dapat dibatalkan.');
+        abort_if($jadwal->status === 'dibatalkan', 422, 'Jadwal bimbingan sudah dibatalkan.');
+
+        if ($user->role === 'pembimbing') {
+            abort_unless(
+                (int) $jadwal->pembimbing_id === $this->pembimbingId()
+                    && $this->siswaBimbinganIds($this->pembimbingId())->contains((int) $jadwal->siswa_id),
+                403,
+                'Anda hanya dapat mengeluarkan siswa dari jadwal bimbingan Anda.'
+            );
+        } else {
+            abort_unless((int) $jadwal->siswa_id === (int) $this->currentSiswa()->id, 403);
+        }
+
+        $jadwal->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => $user->role === 'pembimbing'
+                ? 'Siswa berhasil dikeluarkan dari jadwal bimbingan.'
+                : 'Jadwal bimbingan berhasil dibatalkan.',
+        ]);
     }
 
     public function bulkDestroy(Request $request)

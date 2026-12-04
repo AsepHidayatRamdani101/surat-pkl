@@ -568,7 +568,7 @@
                 { data: 'jam', orderable: false },
                 { data: 'status_jadwal', orderable: false, searchable: false },
             ];
-            if (isPanitia || isPembimbing) {
+            if (isPanitia || isPembimbing || '{{ $role }}' === 'siswa') {
                 columns.push({ data: 'aksi', orderable: false, searchable: false, className: 'text-center' });
             }
 
@@ -642,6 +642,25 @@
                         })
                         .fail(xhr => Swal.fire('Gagal',
                             xhr.responseJSON?.message || 'Jadwal tidak dapat dihapus.', 'error'));
+                });
+            });
+
+            $(document).on('click', '.btnCancelBimbingan', function() {
+                const id = $(this).data('id');
+                const label = $(this).data('label') || 'Batalkan Bimbingan';
+                Swal.fire({
+                    title: label + '?',
+                    text: 'Jadwal bimbingan ini akan dihapus dan tidak dapat dikembalikan.',
+                    icon: 'warning', showCancelButton: true,
+                    confirmButtonText: 'Ya, lanjutkan', cancelButtonText: 'Batal', confirmButtonColor: '#dc3545'
+                }).then(result => {
+                    if (!result.isConfirmed) return;
+                    $.ajax({ url: `{{ url('sidang/jadwal') }}/${id}/bimbingan`, type: 'DELETE' })
+                        .done(response => {
+                            table.ajax.reload(null, false);
+                            Swal.fire('Berhasil', response.message, 'success');
+                        })
+                        .fail(xhr => Swal.fire('Gagal', xhr.responseJSON?.message || 'Jadwal bimbingan tidak dapat dibatalkan.', 'error'));
                 });
             });
 

@@ -35,7 +35,9 @@ class BimbinganController extends Controller
 
         if ($role === 'siswa') {
             $siswa = $this->currentSiswa();
-            $slots = BimbinganSlot::with(['pembimbing', 'bookings' => fn ($q) => $q->where('siswa_id', $siswa->id)])
+            $slots = BimbinganSlot::with(['pembimbing', 'bookings' => fn ($q) => $q
+                    ->where('siswa_id', $siswa->id)
+                    ->whereIn('status', ['terpilih', 'selesai'])])
                 ->where('pkl_period_id', $period->id)
                 ->whereIn('status', ['terbuka', 'penuh'])
                 ->whereDate('tanggal', '>=', now()->toDateString())

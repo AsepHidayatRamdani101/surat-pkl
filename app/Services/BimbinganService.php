@@ -69,11 +69,11 @@ class BimbinganService
                 throw ValidationException::withMessages(['slot' => 'Kuota jadwal bimbingan sudah penuh.']);
             }
 
-            $alreadyBooked = $slot->bookings()
+            $booking = $slot->bookings()
                 ->where('siswa_id', $siswa->id)
-                ->whereIn('status', ['terpilih', 'selesai'])
-                ->exists();
-            if ($alreadyBooked) {
+                ->lockForUpdate()
+                ->first();
+            if ($booking && in_array($booking->status, ['terpilih', 'selesai'], true)) {
                 throw ValidationException::withMessages(['slot' => 'Anda sudah terdaftar pada jadwal ini.']);
             }
 
@@ -86,11 +86,21 @@ class BimbinganService
                 ]);
             }
 
-            $booking = $slot->bookings()->create([
-                'siswa_id' => $siswa->id,
-                'status' => 'terpilih',
-                'dibooking_at' => now(),
-            ]);
+            if ($booking) {
+                $booking->update([
+                    'status' => 'terpilih',
+                    'dibooking_at' => now(),
+                    'dibatalkan_at' => null,
+                    'dibatalkan_oleh' => null,
+                    'alasan_pembatalan' => null,
+                ]);
+            } else {
+                $booking = $slot->bookings()->create([
+                    'siswa_id' => $siswa->id,
+                    'status' => 'terpilih',
+                    'dibooking_at' => now(),
+                ]);
+            }
 
             $newCount = $activeBookings + 1;
             if ($newCount >= $slot->kuota) {

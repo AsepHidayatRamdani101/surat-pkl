@@ -11,28 +11,24 @@
                     <div>
                         <h4>
                             @if ($role === 'siswa')
-                                Jadwal Bimbingan & Sidang Saya
+                                Jadwal Sidang Saya
                             @else
                                 Jadwal Bimbingan & Sidang PKL
                             @endif
                         </h4>
                         <small>
                             @if ($role === 'siswa')
-                                Jadwal bimbingan laporan dan sidang PKL Anda
+                                Jadwal sidang PKL Anda
                             @elseif ($role === 'pembimbing')
                                 Jadwal siswa yang Anda bimbing / uji
                             @else
-                            Atur tanggal, waktu, ruangan, dan jeda berdasarkan siswa bimbingan pembekalan
+                             Atur tanggal, waktu, ruangan, dan jeda jadwal sidang berdasarkan siswa bimbingan
                             @endif
                         </small>
                     </div>
                 </div>
                 <div class="my-1 d-flex align-items-center">
-                    <select class="form-control form-control-sm mr-2" id="filterJenis" style="width: auto;">
-                        <option value="">Semua Jenis</option>
-                        <option value="bimbingan">Bimbingan Sidang</option>
-                        <option value="sidang">Sidang</option>
-                    </select>
+                    <input type="hidden" id="filterJenis" value="sidang">
                     @if ($role === 'panitia')
                         <button class="btn btn-primary btn-sm mr-2" id="btnGenerate">
                             <i class="fas fa-magic mr-1"></i> Generate Jadwal Sidang
@@ -50,9 +46,6 @@
                         </button>
                     @endif
                     @if ($role === 'pembimbing')
-                        <button class="btn btn-outline-primary btn-sm mr-2" id="btnAturBimbinganMassal">
-                            <i class="fas fa-calendar-plus mr-1"></i> Tambah Bimbingan Massal
-                        </button>
                         <button class="btn btn-primary btn-sm" id="btnAturSidang">
                             <i class="fas fa-gavel mr-1"></i> Atur Sidang
                         </button>
@@ -164,7 +157,6 @@
                                     <div class="col-md-4 form-group">
                                         <label>Jenis <span class="text-danger">*</span></label>
                                         <select class="form-control" name="jenis" id="jenis" required>
-                                            <option value="bimbingan">Bimbingan Sidang</option>
                                             <option value="sidang">Sidang</option>
                                         </select>
                                     </div>
@@ -227,11 +219,8 @@
                                      kelompok bimbingan masing-masing siswa.
                                 </p>
                                 <div class="form-group">
-                                    <label>Jenis Jadwal <span class="text-danger">*</span></label>
-                                    <select class="form-control" name="jenis" id="gen_jenis" required>
-                                        <option value="bimbingan">Bimbingan Sidang</option>
-                                        <option value="sidang">Sidang</option>
-                                    </select>
+                                    <input type="hidden" name="jenis" id="gen_jenis" value="sidang">
+                                    <div class="alert alert-info">Generator ini hanya digunakan untuk jadwal sidang.</div>
                                 </div>
                                 <div class="row">
                                     <div class="col-md-6 form-group">
@@ -473,7 +462,6 @@
                                 <div class="form-group">
                                     <label>Jenis Jadwal</label>
                                     <select class="form-control" name="jenis" id="pembimbingJenis" required>
-                                        <option value="bimbingan">Bimbingan Sebelum Sidang</option>
                                         <option value="sidang">Sidang</option>
                                     </select>
                                 </div>

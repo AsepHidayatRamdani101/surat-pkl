@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\BuildsSertifikatData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\AbsensiPembekalan;
 use App\Models\Bimbingan;
+use App\Models\BimbinganSlot;
 use App\Models\CekKelengkapanSiswa;
 use App\Models\JawabanTugasSiswa;
 use App\Models\JadwalSidang;
@@ -20,6 +21,7 @@ use App\Models\SertifikatAspek;
 use App\Models\SertifikatPenilaian;
 use App\Models\TugasPembekalan;
 use App\Models\Siswa;
+use App\Models\PklPeriod;
 use App\Models\SuratIzinOrtu;
 use App\Models\TempatPkl;
 use App\Support\PimpinanDashboardData;
@@ -403,9 +405,13 @@ class DashboardController extends Controller
                 ->orderByDesc('id')
                 ->get();
 
-            $jadwalPembekalan = JadwalSidang::with(['pembimbing', 'ruangan'])
-                ->where('siswa_id', $siswa->id)
-                ->where('jenis', 'bimbingan')
+            $periodId = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->value('id');
+            $jadwalPembekalan = BimbinganSlot::with('pembimbing')
+                ->where('pkl_period_id', $periodId)
+                ->whereIn('status', ['terbuka', 'penuh'])
+                ->whereHas('bookings', fn ($q) => $q
+                    ->where('siswa_id', $siswa->id)
+                    ->whereIn('status', ['terpilih', 'selesai']))
                 ->orderBy('tanggal')
                 ->orderBy('jam_mulai')
                 ->get();

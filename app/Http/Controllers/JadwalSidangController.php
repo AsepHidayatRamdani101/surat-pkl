@@ -69,7 +69,8 @@ class JadwalSidangController extends Controller
             'pembimbing_id' => ['nullable', 'integer'],
             'ruangan_sidang_id' => ['nullable', 'integer'],
         ]);
-        $jenisList = !empty($filter['jenis']) ? [$filter['jenis']] : ['bimbingan', 'sidang'];
+        // Jadwal bimbingan PKL dikelola sepenuhnya oleh modul Bimbingan PKL.
+        $jenisList = ['sidang'];
 
         $tanggalDari = !empty($filter['tanggal_dari']) ? Carbon::parse($filter['tanggal_dari'])->toDateString() : null;
         $tanggalSampai = !empty($filter['tanggal_sampai']) ? Carbon::parse($filter['tanggal_sampai'])->toDateString() : null;
@@ -87,7 +88,7 @@ class JadwalSidangController extends Controller
         // sebagai baris sendiri. Siswa tanpa jadwal tetap tampil satu baris kosong.
         $schedules = JadwalSidang::with(['pembimbing', 'ruangan'])
             ->whereIn('siswa_id', $allowedIds)
-            ->whereIn('jenis', $jenisList)
+            ->where('jenis', 'sidang')
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
             ->get()
@@ -274,6 +275,7 @@ class JadwalSidangController extends Controller
 
     public function store(Request $request)
     {
+        abort_if($request->input('jenis') !== 'sidang', 410, 'Jadwal bimbingan PKL sekarang dikelola melalui menu Bimbingan PKL.');
         if (auth()->user()->role === 'pembimbing') {
             if ($request->input('jenis') === 'sidang' && !$request->boolean('bulk')) {
                 return $this->storeSidang($request);
@@ -299,11 +301,10 @@ class JadwalSidangController extends Controller
             );
             abort_if($bentrok, 422, $bentrok);
 
-            $sameDaySchedules = JadwalSidang::where('pkl_period_id', $jadwal->pkl_period_id)
+            $sameDaySchedules = JadwalSidang::where('pkl_period_id', PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->value('id'))
                 ->where('jenis', 'sidang')
                 ->where('status', '!=', 'dibatalkan')
                 ->whereDate('tanggal', $mulai->toDateString())
-                ->where('id', '!=', $jadwal->id)
                 ->get(['pembimbing_id', 'ruangan_sidang_id']);
             $teacherRoom = $sameDaySchedules->firstWhere('pembimbing_id', $data['pembimbing_id']);
             abort_if(
@@ -542,7 +543,7 @@ class JadwalSidangController extends Controller
         abort_unless(auth()->user()->role === 'panitia', 403);
 
         $data = $request->validate([
-            'jenis' => ['required', Rule::in(['bimbingan', 'sidang'])],
+            'jenis' => ['required', Rule::in(['sidang'])],
             'tanggal_mulai' => 'required|date|after_or_equal:today',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',

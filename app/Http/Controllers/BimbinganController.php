@@ -190,9 +190,11 @@ class BimbinganController extends Controller
         $user = auth()->user();
         abort_unless(in_array($user->role, ['panitia', 'pembimbing', 'siswa'], true), 403);
         $period = $this->service->activePeriod();
-        $query = BimbinganLog::with(['siswa.kelas', 'pembimbing', 'booking.slot'])->where('pkl_period_id', $period->id);
+        $query = BimbinganLog::with(['siswa.kelas', 'pembimbing', 'booking.slot'])
+            ->where('pkl_period_id', $period->id)
+            ->where('status', 'selesai');
         if ($user->role === 'pembimbing') $query->where('pembimbing_id', $this->currentPembimbing()->id);
-        if ($user->role === 'siswa') $query->where('siswa_id', $this->currentSiswa()->id)->where('status', 'selesai');
+        if ($user->role === 'siswa') $query->where('siswa_id', $this->currentSiswa()->id);
         $logs = $query->latest('tanggal')->latest()->paginate(15)->withQueryString();
         return view('bimbingan.history', compact('period', 'logs'));
     }
@@ -209,7 +211,8 @@ class BimbinganController extends Controller
             ->where('pkl_period_id', $period->id)
             ->orderBy('nomor_pertemuan')
             ->get(['nomor_pertemuan', 'tanggal']);
-        return view('bimbingan.guru.log-form', compact('booking', 'pembimbing', 'checklist', 'previousLogs'));
+        $log = $booking->logs()->latest('id')->first();
+        return view('bimbingan.guru.log-form', compact('booking', 'pembimbing', 'checklist', 'previousLogs', 'log'));
     }
 
     public function storeLog(Request $request, BimbinganBooking $booking)
@@ -228,7 +231,7 @@ class BimbinganController extends Controller
         $period = $this->service->activePeriod();
         $this->service->saveChecklist($booking->siswa, $period, $pembimbing->id, $data['checklist'] ?? [], auth()->id());
         $this->service->createLog($booking, $data, $pembimbing->id);
-        return redirect()->route('bimbingan.history')->with('success', 'Catatan bimbingan berhasil disimpan.');
+        return redirect()->route('bimbingan.history')->with('success', 'Catatan bimbingan berhasil disimpan dan diperbarui.');
     }
 
     public function updateLogStatus(Request $request, BimbinganLog $log)

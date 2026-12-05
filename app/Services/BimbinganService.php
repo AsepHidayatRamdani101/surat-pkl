@@ -153,8 +153,23 @@ class BimbinganService
         return DB::transaction(function () use ($booking, $data, $pembimbingId) {
             $booking->loadMissing('slot');
             abort_unless((int) $booking->slot->pembimbing_id === $pembimbingId, 403);
-            if ($booking->logs()->exists()) {
-                throw ValidationException::withMessages(['booking' => 'Pertemuan ini sudah memiliki catatan bimbingan.']);
+            $existingLog = $booking->logs()->latest('id')->first();
+            $status = $data['status'] ?? 'draft';
+
+            if ($existingLog) {
+                $existingLog->update([
+                    'tanggal' => $data['tanggal'] ?? $booking->slot->tanggal,
+                    'jam_mulai' => $data['jam_mulai'] ?? $booking->slot->jam_mulai,
+                    'jam_selesai' => $data['jam_selesai'] ?? $booking->slot->jam_selesai,
+                    'materi' => $data['materi'],
+                    'hasil_konsultasi' => $data['hasil_konsultasi'] ?? null,
+                    'catatan_pembimbing' => $data['catatan_pembimbing'] ?? null,
+                    'tindak_lanjut' => $data['tindak_lanjut'] ?? null,
+                    'status' => $status,
+                    'dipublikasikan_at' => $status === 'selesai' ? now() : null,
+                ]);
+
+                return $existingLog->fresh();
             }
 
             $lastNumber = BimbinganLog::query()
@@ -176,8 +191,8 @@ class BimbinganService
                 'hasil_konsultasi' => $data['hasil_konsultasi'] ?? null,
                 'catatan_pembimbing' => $data['catatan_pembimbing'] ?? null,
                 'tindak_lanjut' => $data['tindak_lanjut'] ?? null,
-                'status' => $data['status'] ?? 'draft',
-                'dipublikasikan_at' => ($data['status'] ?? 'draft') === 'selesai' ? now() : null,
+                'status' => $status,
+                'dipublikasikan_at' => $status === 'selesai' ? now() : null,
             ]);
         });
     }

@@ -151,6 +151,20 @@ class JurnalAssessmentService
             $monthly ??= new JurnalScore(['pkl_period_id' => $period->id, 'siswa_id' => $siswa->id, 'bulan' => $month, 'tahun' => 2026]);
             $monthly->fill(['pembimbing_id' => $pembimbingId, 'nilai' => $numeric->isEmpty() ? null : round($numeric->avg(), 2), 'catatan' => $values['catatan'] ?? null, 'status' => $finalizing ? 'final' : 'draft', 'diinput_oleh' => $monthly->diinput_oleh ?: $actorId, 'diubah_oleh' => $actorId, 'difinalisasi_at' => $finalizing ? now() : null, 'difinalisasi_oleh' => $finalizing ? $actorId : null]);
             $monthly->save();
+
+            if ($finalizing) {
+                JurnalSubmission::where('pkl_period_id', $period->id)
+                    ->where('siswa_id', $siswa->id)
+                    ->where('bulan', $month)
+                    ->where('tahun', 2026)
+                    ->where('status', 'pending')
+                    ->update([
+                        'status' => 'approved',
+                        'disetujui_at' => now(),
+                        'disetujui_oleh' => $actorId,
+                        'catatan_guru' => $values['catatan'] ?? null,
+                    ]);
+            }
         });
     }
 

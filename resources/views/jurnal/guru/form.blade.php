@@ -30,10 +30,10 @@
     <div class="container-fluid pt-3">
         @include('jurnal.partials.alerts')
 
-        @if(!$canInputDirect && !$hasExistingData && !$submission)
-            <div class="alert alert-info"><i class="fas fa-info-circle mr-1"></i>Anda dapat melihat jurnal siswa. Untuk membuat nilai tanpa menunggu pengajuan siswa, admin harus mengaktifkan izin input langsung untuk akun Anda.</div>
-        @elseif(!$canInputDirect)
-            <div class="alert alert-secondary"><i class="fas fa-user-edit mr-1"></i>Anda dapat mengedit data jurnal yang sudah ada dan memproses pengajuan siswa. Input langsung tanpa pengajuan memerlukan izin admin.</div>
+        @if($isFinalized)
+            <div class="alert alert-warning"><i class="fas fa-lock mr-1"></i>Nilai bulan ini sudah final. Minta panitia membuka koreksi jika nilai perlu diubah.</div>
+        @else
+            <div class="alert alert-info"><i class="fas fa-user-edit mr-1"></i>Anda dapat menginput nilai baru, mengedit nilai, dan menyimpan draft untuk siswa bimbingan ini.</div>
         @endif
 
         @if($submission?->status === 'pending')
@@ -85,7 +85,7 @@
                                         <td class="pl-4"><div class="aspect-number">{{ $loop->iteration }}</div></td>
                                         <td class="font-weight-600">{{ $aspect->nama_aspek }}</td>
                                         <td>
-                                            <input type="number" name="aspek[{{ $aspect->id }}]" min="0" max="100" step="0.01" class="form-control nilai-input" placeholder="-" value="{{ old('aspek.'.$aspect->id, $submittedAspect['nilai'] ?? $aspectScore->nilai) }}" @disabled(!$canEditCurrent)>
+                                            <input type="number" name="aspek[{{ $aspect->id }}]" min="0" max="100" step="0.01" class="form-control nilai-input" placeholder="-" value="{{ old('aspek.'.$aspect->id, $aspectScore->exists ? $aspectScore->nilai : ($submittedAspect['nilai'] ?? null)) }}" @disabled(!$canEditCurrent)>
                                         </td>
                                     </tr>
                                 @empty

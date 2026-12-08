@@ -123,6 +123,17 @@ class JurnalAssessmentService
         DB::transaction(function () use ($siswa, $pembimbingId, $month, $values, $action, $actorId) {
             $period = $this->activePeriod();
             $scores = $this->aspectScoresFor($siswa, $pembimbingId, $period, $month, true);
+            $monthly = JurnalScore::where('pkl_period_id', $period->id)
+                ->where('siswa_id', $siswa->id)
+                ->where('bulan', $month)
+                ->where('tahun', 2026)
+                ->lockForUpdate()
+                ->first();
+            if ($monthly?->status === 'final' || $scores->contains(fn ($score) => $score->status === 'final')) {
+                throw ValidationException::withMessages([
+                    'status' => 'Nilai jurnal bulan ini sudah final. Minta panitia membuka koreksi sebelum mengubahnya.',
+                ]);
+            }
             $finalizing = $action === 'finalize'; $filled = 0;
             foreach ($scores as $aspectId => $score) {
                 $value = $values['aspek'][$aspectId] ?? null;
@@ -137,7 +148,7 @@ class JurnalAssessmentService
                 $score->save();
             }
             $numeric = $scores->map->nilai->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
-            $monthly = JurnalScore::firstOrNew(['pkl_period_id' => $period->id, 'siswa_id' => $siswa->id, 'bulan' => $month, 'tahun' => 2026]);
+            $monthly ??= new JurnalScore(['pkl_period_id' => $period->id, 'siswa_id' => $siswa->id, 'bulan' => $month, 'tahun' => 2026]);
             $monthly->fill(['pembimbing_id' => $pembimbingId, 'nilai' => $numeric->isEmpty() ? null : round($numeric->avg(), 2), 'catatan' => $values['catatan'] ?? null, 'status' => $finalizing ? 'final' : 'draft', 'diinput_oleh' => $monthly->diinput_oleh ?: $actorId, 'diubah_oleh' => $actorId, 'difinalisasi_at' => $finalizing ? now() : null, 'difinalisasi_oleh' => $finalizing ? $actorId : null]);
             $monthly->save();
         });

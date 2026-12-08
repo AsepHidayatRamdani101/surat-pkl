@@ -87,11 +87,17 @@ class JurnalAssessmentController extends Controller
         $aspects = $this->service->aspectsFor($siswa);
         $aspectScores = $this->service->aspectScoresFor($siswa, $pembimbing->id, $period, $month);
         $submission = JurnalSubmission::where('pkl_period_id', $period->id)->where('siswa_id', $siswa->id)->where('bulan', $month)->where('tahun', 2026)->first();
-        $hasExistingData = $scores->get($month)?->exists
-            || $aspectScores->contains(fn ($score) => $score->exists);
-        $canInputDirect = (bool) $pembimbing->boleh_input_jurnal;
-        $canEditCurrent = $canInputDirect || $hasExistingData || (bool) $submission;
-        return view('jurnal.guru.form', compact('period', 'siswa', 'scores', 'aspects', 'aspectScores', 'pembimbing', 'month', 'submission', 'hasExistingData', 'canInputDirect', 'canEditCurrent'));
+        $isFinalized = $scores->get($month)?->status === 'final'
+            || JurnalAspectScore::where('pkl_period_id', $period->id)
+                ->where('siswa_id', $siswa->id)
+                ->where('bulan', $month)
+                ->where('tahun', 2026)
+                ->where('status', 'final')
+                ->exists();
+        // Penugasan siswa adalah otorisasi utama. Izin input jurnal tidak lagi
+        // membatasi pembimbing untuk membuat atau mengedit nilai draft.
+        $canEditCurrent = !$isFinalized;
+        return view('jurnal.guru.form', compact('period', 'siswa', 'scores', 'aspects', 'aspectScores', 'pembimbing', 'month', 'submission', 'canEditCurrent', 'isFinalized'));
     }
 
     public function studentSubmit(Request $request)
@@ -113,7 +119,7 @@ class JurnalAssessmentController extends Controller
         $pembimbing = $this->currentPembimbing();
         abort_unless($this->assignedStudents($pembimbing->id)->whereKey($siswa->id)->exists(), 403);
         $data = $request->validate(['bulan' => ['required', 'integer', 'in:9,10,11'], 'aspek' => ['array'], 'catatan_aspek' => ['array'], 'catatan' => ['nullable', 'string', 'max:5000'], 'aksi' => ['required', 'in:draft,finalize']]);
-        $this->assertCanEditJournal($siswa, $pembimbing, (int) $data['bulan']);
+        $this->assertCanEditJournal($siswa, (int) $data['bulan']);
         $this->service->saveMonthlyAspects($siswa, $pembimbing->id, (int) $data['bulan'], $data, $data['aksi'] === 'finalize' ? 'finalize' : 'draft', auth()->id());
         return redirect()->route('jurnal.edit', ['siswa' => $siswa, 'bulan' => (int) $data['bulan']])
             ->with('success', $data['aksi'] === 'finalize' ? 'Nilai jurnal berhasil difinalisasi.' : 'Draft nilai jurnal berhasil disimpan.');
@@ -256,35 +262,27 @@ class JurnalAssessmentController extends Controller
 
     private function currentSiswa(): Siswa { return Siswa::where('nis', (string) auth()->user()->username)->firstOrFail(); }
     private function currentPembimbing(): Pembimbing { return Pembimbing::where('nip_pembimbing', (string) auth()->user()->username)->firstOrFail(); }
-    private function assertCanEditJournal(Siswa $siswa, Pembimbing $pembimbing, int $month): void
+    private function assertCanEditJournal(Siswa $siswa, int $month): void
     {
-        if ($pembimbing->boleh_input_jurnal) return;
-
         $period = $this->service->activePeriod();
-        $hasSubmission = JurnalSubmission::where('pkl_period_id', $period->id)
+        $hasFinalScore = JurnalScore::where('pkl_period_id', $period->id)
             ->where('siswa_id', $siswa->id)
             ->where('bulan', $month)
             ->where('tahun', 2026)
+            ->where('status', 'final')
             ->exists();
-        $hasExistingData = JurnalScore::where('pkl_period_id', $period->id)
+        $hasFinalAspect = JurnalAspectScore::where('pkl_period_id', $period->id)
             ->where('siswa_id', $siswa->id)
             ->where('bulan', $month)
             ->where('tahun', 2026)
-            ->exists()
-            || JurnalAspectScore::where('pkl_period_id', $period->id)
-            ->where('siswa_id', $siswa->id)
-            ->where('bulan', $month)
-            ->where('tahun', 2026)
+            ->where('status', 'final')
             ->exists();
 
-        abort_unless(
-            $hasSubmission || $hasExistingData,
-            403,
-            'Guru ini hanya dapat mengedit jurnal yang sudah diajukan siswa. Minta admin mengaktifkan izin input langsung untuk membuat nilai baru.'
+        abort_if(
+            $hasFinalScore || $hasFinalAspect,
+            422,
+            'Nilai jurnal bulan ini sudah final. Minta panitia membuka koreksi sebelum mengubahnya.'
         );
-
-        // Guru tanpa izin tetap boleh mengoreksi data yang sudah ada atau
-        // mengolah pengajuan siswa; izin khusus hanya untuk input langsung.
     }
     private function assignedStudents(int $pembimbingId)
     {

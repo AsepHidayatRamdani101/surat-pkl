@@ -213,7 +213,15 @@ class BimbinganController extends Controller
             ->where('pkl_period_id', $period->id)
             ->orderBy('nomor_pertemuan')
             ->get(['nomor_pertemuan', 'tanggal']);
-        $log = $booking->logs()->latest('id')->first();
+        // Jika siswa sudah memiliki catatan dari bimbingan sebelumnya,
+        // gunakan catatan pertama sebagai catatan utama agar bimbingan kedua
+        // tidak gagal karena nomor pertemuan unik.
+        $log = $booking->logs()->latest('id')->first()
+            ?: BimbinganLog::where('siswa_id', $booking->siswa_id)
+                ->where('pkl_period_id', $period->id)
+                ->orderBy('nomor_pertemuan')
+                ->orderBy('id')
+                ->first();
         return view('bimbingan.guru.log-form', compact('booking', 'pembimbing', 'checklist', 'previousLogs', 'log'));
     }
 

@@ -161,9 +161,26 @@ class BimbinganService
     public function createLog(BimbinganBooking $booking, array $data, int $pembimbingId): BimbinganLog
     {
         return DB::transaction(function () use ($booking, $data, $pembimbingId) {
-            $booking->loadMissing('slot');
+            $booking = BimbinganBooking::query()
+                ->with('slot')
+                ->whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
             abort_unless((int) $booking->slot->pembimbing_id === $pembimbingId, 403);
-            $existingLog = $booking->logs()->latest('id')->first();
+            // Serialisasi penyimpanan per siswa mencegah dua request bersamaan
+            // membuat nomor pertemuan yang sama.
+            Siswa::query()->whereKey($booking->siswa_id)->lockForUpdate()->firstOrFail();
+            // Satu siswa hanya memiliki satu catatan utama dalam periode PKL.
+            // Pada bimbingan berikutnya, perbarui catatan pertama tersebut
+            // agar tidak mencoba membuat nomor pertemuan duplikat.
+            $existingLog = $booking->logs()->latest('id')->lockForUpdate()->first()
+                ?: BimbinganLog::query()
+                    ->where('siswa_id', $booking->siswa_id)
+                    ->where('pkl_period_id', $booking->slot->pkl_period_id)
+                    ->orderBy('nomor_pertemuan')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
             $status = $data['status'] ?? 'draft';
 
             if ($existingLog) {
@@ -178,6 +195,9 @@ class BimbinganService
                     'status' => $status,
                     'dipublikasikan_at' => $status === 'selesai' ? now() : null,
                 ]);
+                if ($status === 'selesai') {
+                    $booking->update(['status' => 'selesai']);
+                }
 
                 return $existingLog->fresh();
             }
@@ -188,7 +208,7 @@ class BimbinganService
                 ->lockForUpdate()
                 ->max('nomor_pertemuan');
 
-            return BimbinganLog::create([
+            $log = BimbinganLog::create([
                 'bimbingan_booking_id' => $booking->id,
                 'pkl_period_id' => $booking->slot->pkl_period_id,
                 'siswa_id' => $booking->siswa_id,
@@ -204,6 +224,11 @@ class BimbinganService
                 'status' => $status,
                 'dipublikasikan_at' => $status === 'selesai' ? now() : null,
             ]);
+            if ($status === 'selesai') {
+                $booking->update(['status' => 'selesai']);
+            }
+
+            return $log;
         });
     }
 

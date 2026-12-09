@@ -15,6 +15,7 @@ use App\Models\TempatPkl;
 use App\Models\TugasPembekalan;
 use App\Services\WilayahIndonesiaService;
 use App\Services\PklFinalGradeService;
+use App\Services\PembekalanCertificateScoreService;
 use Carbon\Carbon;
 
 trait BuildsSertifikatData
@@ -49,21 +50,14 @@ trait BuildsSertifikatData
                     ?: $tempatPkl?->nip_pembimbing));
 
         // Kehadiran pembekalan: sumber sama dengan dashboard siswa (absensi_pembekalans).
-        $dailyAbsensi = AbsensiPembekalan::where('siswa_id', $siswa->id)
-            ->get()
-            ->groupBy(fn ($entry) => (string) $entry->tanggal_absensi)
-            ->sortKeys();
-
-        $totalSesi = $dailyAbsensi->count();
-        $hadir = 0;
-        foreach ($dailyAbsensi as $entries) {
-            $statusDatang = optional($entries->firstWhere('sesi_absensi', 'datang'))->status;
-            $statusPulang = optional($entries->firstWhere('sesi_absensi', 'pulang'))->status;
-            if ($statusDatang === 'hadir' && $statusPulang === 'hadir') {
-                $hadir++;
-            }
-        }
-        $progres = $totalSesi > 0 ? (int) round(($hadir / $totalSesi) * 100) : 0;
+        // Setiap sesi datang/pulang adalah satu komponen kehadiran. Dengan ini,
+        // koreksi pada salah satu sesi langsung mengubah nilai sertifikat.
+        $attendance = app(PembekalanCertificateScoreService::class)->attendanceSummary(
+            AbsensiPembekalan::where('siswa_id', $siswa->id)->get(['status'])
+        );
+        $totalSesi = $attendance['total'];
+        $hadir = $attendance['present'];
+        $progres = $attendance['score'];
 
         // Nilai tugas pembekalan.
         $tugasPembekalan = TugasPembekalan::with([
@@ -76,11 +70,9 @@ trait BuildsSertifikatData
         $tugasSelesai = $tugasPembekalan
             ->filter(fn ($item) => !empty($item->jawabanSiswa->first()?->submitted_at))
             ->count();
-        $avgNilai = $tugasPembekalan
-            ->map(fn ($item) => $item->jawabanSiswa->first()?->nilaiTugas?->nilai)
-            ->filter(fn ($nilai) => $nilai !== null)
-            ->avg();
-        $avgNilai = $avgNilai !== null ? round((float) $avgNilai, 2) : null;
+        $avgNilai = app(PembekalanCertificateScoreService::class)->taskAverage(
+            $tugasPembekalan->map(fn ($item) => $item->jawabanSiswa->first()?->nilaiTugas?->nilai)
+        );
 
         // Catatan sikap pembekalan (modus dari seluruh penilaian, fallback penilaian terakhir).
         $nilaiSikap = NilaiSikapPembekalan::where('siswa_id', $siswa->id)

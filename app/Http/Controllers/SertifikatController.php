@@ -223,7 +223,10 @@ class SertifikatController extends Controller
         $data['downloadUrl'] = route('sertifikat.admin.pembekalan.download', $siswa->id);
         $data['backUrl'] = route('sertifikat.admin.index');
 
-        return view('siswa.sertifikat_pembekalan', $data);
+        return response()
+            ->view('siswa.sertifikat_pembekalan', $data)
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function adminDownloadPembekalan(Siswa $siswa)
@@ -232,7 +235,10 @@ class SertifikatController extends Controller
 
         $pdf = Pdf::loadView('siswa.sertifikat_pembekalan_pdf', $data)->setPaper('A4', 'landscape');
 
-        return $pdf->download('sertifikat-pembekalan-' . $siswa->nis . '.pdf');
+        return $pdf->download('sertifikat-pembekalan-' . $siswa->nis . '.pdf', [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     public function adminCetakPelaksanaan(Siswa $siswa)

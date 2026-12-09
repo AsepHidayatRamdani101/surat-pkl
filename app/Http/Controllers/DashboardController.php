@@ -660,7 +660,10 @@ class DashboardController extends Controller
             return $data;
         }
 
-        return view('siswa.sertifikat_pembekalan', $data);
+        return response()
+            ->view('siswa.sertifikat_pembekalan', $data)
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function downloadSertifikatPembekalan()
@@ -674,7 +677,10 @@ class DashboardController extends Controller
 
         $filename = 'sertifikat-pembekalan-' . ($data['siswa']->nis ?? 'siswa') . '.pdf';
 
-        return $pdf->download($filename);
+        return $pdf->download($filename, [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     private function buildSertifikatPembekalanData(bool $embedAssets = false)

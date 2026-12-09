@@ -95,13 +95,36 @@
                     if (loggedOut) return;
                     loggedOut = true;
 
-                    var form = document.createElement('form');
-                    form.method = 'POST';
-                    form.action = @json(route('logout'));
-                    form.style.display = 'none';
-                    form.innerHTML = '<input type="hidden" name="_token" value="{{ csrf_token() }}">';
-                    document.body.appendChild(form);
-                    form.submit();
+                    // Gunakan fetch agar redirect tetap dilakukan walaupun sesi
+                    // sudah kadaluarsa dan endpoint logout mengembalikan 419.
+                    var loginUrl = @json(route('login'));
+                    var redirectToLogin = function() {
+                        window.location.replace(loginUrl);
+                    };
+                    var redirectFallback = setTimeout(redirectToLogin, 2000);
+                    fetch(@json(route('logout')), {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-CSRF-TOKEN': @json(csrf_token()),
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json',
+                        },
+                    }).finally(function() {
+                        clearTimeout(redirectFallback);
+                        redirectToLogin();
+                    });
+                }
+
+                // Jika sesi berakhir saat pengguna sedang melakukan request,
+                // langsung arahkan ke halaman login tanpa menunggu timer.
+                if (window.jQuery) {
+                    $(document).ajaxError(function(event, xhr) {
+                        if ([401, 419].indexOf(xhr.status) !== -1 && !loggedOut) {
+                            loggedOut = true;
+                            window.location.replace(@json(route('login')));
+                        }
+                    });
                 }
 
                 function resetInactivityTimer() {

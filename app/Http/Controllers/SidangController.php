@@ -45,6 +45,13 @@ class SidangController extends Controller
         $role = auth()->user()->role;
         abort_unless(in_array($role, ['panitia', 'pembimbing'], true), 403);
 
+        if (!Schema::hasTable('laporan_sidangs')) {
+            return view('sidang.laporan.admin', [
+                'laporan' => collect(),
+                'canDelete' => $role === 'panitia',
+            ])->with('warning', 'Tabel laporan sidang belum tersedia. Jalankan migration di server.');
+        }
+
         $query = LaporanSidang::with(['siswa.kelas'])
             ->latest('updated_at')
             ->when($role === 'pembimbing', function ($query) {

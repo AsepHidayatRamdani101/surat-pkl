@@ -31,7 +31,8 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 120),
+    // Sesi berakhir setelah 10 menit tanpa aktivitas.
+    'lifetime' => 10,
 
     'expire_on_close' => false,
 

@@ -84,4 +84,37 @@
             }
         })();
     </script>
+    @auth
+        <script>
+            (function() {
+                var inactivityLimit = 10 * 60 * 1000;
+                var logoutTimer;
+                var loggedOut = false;
+
+                function logoutForInactivity() {
+                    if (loggedOut) return;
+                    loggedOut = true;
+
+                    var form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = @json(route('logout'));
+                    form.style.display = 'none';
+                    form.innerHTML = '<input type="hidden" name="_token" value="{{ csrf_token() }}">';
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+
+                function resetInactivityTimer() {
+                    if (loggedOut) return;
+                    clearTimeout(logoutTimer);
+                    logoutTimer = setTimeout(logoutForInactivity, inactivityLimit);
+                }
+
+                ['click', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach(function(eventName) {
+                    document.addEventListener(eventName, resetInactivityTimer, { passive: true });
+                });
+                resetInactivityTimer();
+            })();
+        </script>
+    @endauth
 @stop

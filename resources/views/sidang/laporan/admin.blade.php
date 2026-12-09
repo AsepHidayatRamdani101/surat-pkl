@@ -10,6 +10,9 @@
                 {{ session('success') }}
             </div>
         @endif
+        @if (session('warning'))
+            <div class="alert alert-warning">{{ session('warning') }}</div>
+        @endif
 
         <div class="card sidang-card">
             <div class="card-header d-flex align-items-center justify-content-between">

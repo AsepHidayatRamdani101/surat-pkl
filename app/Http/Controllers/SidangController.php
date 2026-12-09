@@ -306,10 +306,16 @@ class SidangController extends Controller
         $sikapPembekalan = Schema::hasTable('nilai_sikap_pembekalans')
             ? DB::table('nilai_sikap_pembekalans')->whereIn('siswa_id', $siswaIds)
                 ->select('siswa_id', 'nilai_sikap')->get()->groupBy('siswa_id') : collect();
-        $absensiPkl = Schema::hasTable('absensi_pkls')
-            ? DB::table('absensi_pkls')->whereIn('siswa_id', $siswaIds)
-                ->selectRaw('siswa_id, status, count(*) as total')->groupBy('siswa_id', 'status')
-                ->get()->groupBy('siswa_id') : collect();
+        // Statistik pelaksanaan menggunakan absensi selfie sebagai sumber utama.
+        // Hadir dihitung per tanggal dari selfie datang agar datang dan pulang
+        // pada hari yang sama tidak dihitung dua kali.
+        $absensiPkl = Schema::hasTable('absensi_selfie_pkls')
+            ? DB::table('absensi_selfie_pkls')->whereIn('siswa_id', $siswaIds)
+                ->selectRaw("siswa_id,
+                    COUNT(DISTINCT CASE WHEN jenis = 'datang' THEN tanggal END) as hadir,
+                    COUNT(DISTINCT CASE WHEN jenis = 'pulang' THEN tanggal END) as pulang,
+                    COUNT(DISTINCT CASE WHEN jenis = 'datang' AND status_waktu = 'terlambat' THEN tanggal END) as terlambat")
+                ->groupBy('siswa_id')->get()->keyBy('siswa_id') : collect();
         $resumePkl = Schema::hasTable('resume_pkl_bulanans')
             ? DB::table('resume_pkl_bulanans')->whereIn('siswa_id', $siswaIds)
                 ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id') : collect();
@@ -325,7 +331,7 @@ class SidangController extends Controller
             $nilaiSiswa = $nilai->get($siswa->id, collect());
             $laporanSiswa = $laporan->get($siswa->id);
             $pembekalanAbsensi = ($absensiPembekalan->get($siswa->id) ?? collect())->pluck('total', 'status');
-            $pklAbsensi = ($absensiPkl->get($siswa->id) ?? collect())->pluck('total', 'status');
+            $pklAbsensi = $absensiPkl->get($siswa->id);
             $tugas = $tugasPembekalan->get($siswa->id);
             $sikap = $sikapPembekalan->get($siswa->id, collect());
             $sikapLabels = ['sangat_baik' => 'Sangat Baik', 'baik' => 'Baik', 'cukup' => 'Cukup', 'perlu_bimbingan' => 'Perlu Bimbingan'];
@@ -357,10 +363,9 @@ class SidangController extends Controller
                         'sikap' => $sikap->isNotEmpty() ? ($sikapLabels[$sikap->last()->nilai_sikap] ?? '-') : null,
                     ],
                     'pelaksanaan' => [
-                        'hadir' => (int) ($pklAbsensi['hadir'] ?? 0) + (int) ($pklAbsensi['terlambat'] ?? 0),
-                        'izin' => (int) ($pklAbsensi['izin'] ?? 0),
-                        'sakit' => (int) ($pklAbsensi['sakit'] ?? 0),
-                        'alpa' => (int) ($pklAbsensi['alpa'] ?? 0),
+                        'hadir' => (int) ($pklAbsensi->hadir ?? 0),
+                        'pulang' => (int) ($pklAbsensi->pulang ?? 0),
+                        'terlambat' => (int) ($pklAbsensi->terlambat ?? 0),
                         'resume' => (int) ($resumePkl[$siswa->id] ?? 0),
                         'jurnal' => (int) ($jurnalPkl[$siswa->id] ?? 0),
                         'nilai_praktik' => isset($nilaiPraktik[$siswa->id]) ? round((float) $nilaiPraktik[$siswa->id], 2) : null,

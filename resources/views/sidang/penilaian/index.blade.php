@@ -269,11 +269,12 @@
                      statCard('Pembekalan PKL', 'book-open', 'primary', [
                          ['Hadir', pembekalan.hadir ?? 0], ['Izin / Sakit / Alpa', `${pembekalan.izin ?? 0} / ${pembekalan.sakit ?? 0} / ${pembekalan.alpa ?? 0}`],
                          ['Tugas dinilai', pembekalan.tugas_dinilai ?? 0], ['Rata-rata tugas', pembekalan.tugas_rata ?? '-'], ['Sikap terakhir', pembekalan.sikap ?? '-']
-                     ]) +
-                     statCard('Pelaksanaan PKL', 'briefcase', 'success', [
-                         ['Hadir', pelaksanaan.hadir ?? 0], ['Izin / Sakit / Alpa', `${pelaksanaan.izin ?? 0} / ${pelaksanaan.sakit ?? 0} / ${pelaksanaan.alpa ?? 0}`],
-                         ['Resume bulanan', pelaksanaan.resume ?? 0], ['Upload jurnal/absensi', pelaksanaan.jurnal ?? 0], ['Rata-rata praktik', pelaksanaan.nilai_praktik ?? '-']
-                     ])
+                      ]) +
+                      statCard('Pelaksanaan PKL', 'briefcase', 'success', [
+                          ['Hadir (selfie datang)', pelaksanaan.hadir ?? 0], ['Selfie pulang', pelaksanaan.pulang ?? 0],
+                          ['Terlambat', pelaksanaan.terlambat ?? 0],
+                          ['Resume bulanan', pelaksanaan.resume ?? 0], ['Upload jurnal/absensi', pelaksanaan.jurnal ?? 0], ['Rata-rata praktik', pelaksanaan.nilai_praktik ?? '-']
+                      ])
                  );
 
                  $('.nilai-input, .catatan-input').val('');

@@ -48,6 +48,11 @@ Route::middleware('auth')->group(function () {
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 
+    // Jika URL /logout dibuka atau di-refresh langsung, akhiri sesi dan
+    // arahkan pengguna ke halaman login. Logout POST tetap menjadi jalur utama.
+    Route::get('logout', [AuthenticatedSessionController::class, 'destroy'])
+                ->name('logout.get');
+
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
                 ->name('logout');
 });

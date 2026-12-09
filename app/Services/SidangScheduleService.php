@@ -26,8 +26,10 @@ class SidangScheduleService
                 ->when($scheduleId, fn ($q) => $q->where('id', '!=', $scheduleId))->lockForUpdate()->get();
             foreach ($existing as $row) {
                 $rowStart = Carbon::parse($start->toDateString() . ' ' . $row->jam_mulai);
-                $rowEnd = Carbon::parse($start->toDateString() . ' ' . $row->jam_selesai);
-                if ($rowStart->lt($end) && $rowEnd->gt($start)) {
+                $rowEnd = Carbon::parse($start->toDateString() . ' ' . $row->jam_selesai)
+                    ->addMinutes((int) $row->jeda_menit);
+                $endWithTransition = $end->copy()->addMinutes(JadwalSidang::ISTIRAHAT_SIDANG_MENIT);
+                if ($rowStart->lt($endWithTransition) && $rowEnd->gt($start)) {
                     $owner = (int) $row->ruangan_sidang_id === (int) $room->id ? 'Ruangan' : ((int) $row->pembimbing_id === $pembimbingId ? 'Guru pembimbing' : 'Siswa');
                     throw ValidationException::withMessages(['jam_mulai' => $owner . ' sudah memiliki jadwal pada ' . $rowStart->format('H:i') . '–' . $rowEnd->format('H:i') . '.']);
                 }
@@ -35,7 +37,7 @@ class SidangScheduleService
 
             $schedule = $scheduleId ? JadwalSidang::whereKey($scheduleId)->lockForUpdate()->firstOrFail() : new JadwalSidang();
             if ($schedule->exists && $schedule->status === 'dibatalkan') throw ValidationException::withMessages(['jadwal' => 'Jadwal yang dibatalkan tidak dapat diubah.']);
-            $schedule->fill(['pkl_period_id' => $period->id, 'siswa_id' => $data['siswa_id'], 'pembimbing_id' => $pembimbingId, 'ruangan_sidang_id' => $room->id, 'jenis' => 'sidang', 'tanggal' => $start->toDateString(), 'jam_mulai' => $start->format('H:i'), 'jam_selesai' => $end->format('H:i'), 'jeda_menit' => 0, 'terkunci' => true, 'status' => 'terjadwal', 'active_slot_key' => implode('|', [$period->id, $room->id, $start->format('Y-m-d'), $start->format('H:i')]), 'catatan' => $data['catatan'] ?? null, 'dibuat_oleh' => $schedule->dibuat_oleh ?: $actorId]);
+            $schedule->fill(['pkl_period_id' => $period->id, 'siswa_id' => $data['siswa_id'], 'pembimbing_id' => $pembimbingId, 'ruangan_sidang_id' => $room->id, 'jenis' => 'sidang', 'tanggal' => $start->toDateString(), 'jam_mulai' => $start->format('H:i'), 'jam_selesai' => $end->format('H:i'), 'jeda_menit' => JadwalSidang::ISTIRAHAT_SIDANG_MENIT, 'terkunci' => true, 'status' => 'terjadwal', 'active_slot_key' => implode('|', [$period->id, $room->id, $start->format('Y-m-d'), $start->format('H:i')]), 'catatan' => $data['catatan'] ?? null, 'dibuat_oleh' => $schedule->dibuat_oleh ?: $actorId]);
             $schedule->save();
             return $schedule;
         });

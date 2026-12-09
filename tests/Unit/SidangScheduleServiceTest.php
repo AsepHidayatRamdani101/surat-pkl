@@ -20,4 +20,9 @@ class SidangScheduleServiceTest extends TestCase
     {
         $this->assertSame(20, \App\Models\JadwalSidang::DURASI_SIDANG_MENIT);
     }
+
+    public function test_sidang_transition_is_five_minutes(): void
+    {
+        $this->assertSame(5, \App\Models\JadwalSidang::ISTIRAHAT_SIDANG_MENIT);
+    }
 }

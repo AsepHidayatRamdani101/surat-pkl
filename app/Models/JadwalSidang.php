@@ -11,7 +11,7 @@ class JadwalSidang extends Model
 
     public const DURASI_SIDANG_MENIT = 20;
 
-    public const ISTIRAHAT_SIDANG_MENIT = 30;
+    public const ISTIRAHAT_SIDANG_MENIT = 5;
 
     protected $table = 'jadwal_sidangs';
 

@@ -4,7 +4,7 @@
 
 @section('content_header')
     <div class="d-flex justify-content-between align-items-center flex-wrap">
-        <div><h1 class="m-0">Siswa Siap Dijadwalkan</h1><small class="text-muted">Referensi sebelum Generate Jadwal Sidang · {{ $period->nama }}</small></div>
+        <div><h1 class="m-0">Siswa Siap Disidangkan</h1><small class="text-muted">Referensi kesiapan sebelum Generate Jadwal Sidang · {{ $period->nama }}</small></div>
         <a href="{{ route('sidang.jadwal') }}" class="btn btn-primary btn-sm mt-2 mt-md-0"><i class="fas fa-calendar-alt mr-1"></i>Jadwal Sidang</a>
     </div>
 @endsection

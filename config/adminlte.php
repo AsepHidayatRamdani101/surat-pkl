@@ -655,15 +655,16 @@ return [
             ],
         ],
        
-        [
-            'text' => 'Sidang PKL',
-            'icon' => 'fas fa-gavel',
-            'can'  => 'menu_sidang_pembimbing',
-            'submenu' => [
-                ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
-                ['text' => 'Penilaian Sidang', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-star'],
-            ],
-        ],
+         [
+             'text' => 'Sidang PKL',
+             'icon' => 'fas fa-gavel',
+             'can'  => 'menu_sidang_pembimbing',
+             'submenu' => [
+                 ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
+                 ['text' => 'Siswa Siap Disidangkan', 'url' => 'sidang/siap-generate', 'icon' => 'fas fa-user-check'],
+                 ['text' => 'Penilaian Sidang', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-star'],
+             ],
+         ],
         [
             'text' => 'Bimbingan PKL',
             'icon' => 'fas fa-comments',

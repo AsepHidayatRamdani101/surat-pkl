@@ -44,7 +44,7 @@
                 </form>
             </div>
             <div class="card-body">
-                <div class="alert alert-light border mb-3"><i class="fas fa-info-circle text-info mr-1"></i>Status kelengkapan dihitung dari seluruh aspek pada bulan <strong>{{ \\App\Services\JurnalAssessmentService::MONTHS[$month] }}</strong>.</div>
+                <div class="alert alert-light border mb-3"><i class="fas fa-info-circle text-info mr-1"></i>Status kelengkapan dihitung dari seluruh aspek pada bulan <strong>{{ \App\Services\JurnalAssessmentService::MONTHS[$month] }}</strong>.</div>
                 <div class="table-responsive">
                     <table id="jurnalMonitoringTable" class="table table-hover table-striped w-100">
                         <thead><tr><th>Nama Siswa</th><th>NIS</th><th>Kelas</th><th>Guru Pembimbing</th><th>Kompetensi</th><th>Sikap</th><th>Rata-rata</th><th>Status</th><th>Aksi</th></tr></thead>

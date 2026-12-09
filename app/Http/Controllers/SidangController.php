@@ -40,6 +40,72 @@ class SidangController extends Controller
         return view('sidang.laporan.index', compact('siswa', 'laporan'));
     }
 
+    public function laporanAdmin()
+    {
+        $role = auth()->user()->role;
+        abort_unless(in_array($role, ['panitia', 'pembimbing'], true), 403);
+
+        $query = LaporanSidang::with(['siswa.kelas'])
+            ->latest('updated_at')
+            ->when($role === 'pembimbing', function ($query) {
+                $pembimbingId = $this->pembimbingId();
+                $query->whereHas('siswa', function ($siswaQuery) use ($pembimbingId) {
+                    $siswaQuery->whereHas('kelompokBimbingan', function ($kelompokQuery) use ($pembimbingId) {
+                        $kelompokQuery->where('kelompok_bimbingan.pembimbing_id', $pembimbingId)
+                            ->orWhereHas('pembimbings', fn ($builder) => $builder->where('pembimbings.id', $pembimbingId));
+                    })->orWhereHas('pembimbingBimbingan', fn ($builder) => $builder->where('pembimbings.id', $pembimbingId))
+                        ->orWhereHas('jadwalSidangPembimbing', fn ($builder) => $builder->where('pembimbing_id', $pembimbingId));
+                });
+            });
+        $laporan = $query->get();
+
+        return view('sidang.laporan.admin', [
+            'laporan' => $laporan,
+            'canDelete' => $role === 'panitia',
+        ]);
+    }
+
+    public function laporanAdminDownload(LaporanSidang $laporan)
+    {
+        $this->authorizeLaporanMonitoring($laporan);
+
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($laporan->file_path), 404, 'Berkas laporan tidak ditemukan di penyimpanan.');
+
+        $extension = pathinfo($laporan->file_path, PATHINFO_EXTENSION) ?: $laporan->tipe_file;
+        $studentName = $laporan->siswa?->nama_siswa ?: 'siswa';
+
+        return $disk->download(
+            $laporan->file_path,
+            Str::slug($studentName . '-' . $laporan->judul) . '.' . $extension
+        );
+    }
+
+    public function laporanAdminDestroy(LaporanSidang $laporan)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+
+        $disk = Storage::disk('public');
+        $disk->delete($laporan->file_path);
+        $laporan->delete();
+
+        return redirect()->route('sidang.laporan.admin')
+            ->with('success', 'Berkas laporan sidang berhasil dihapus.');
+    }
+
+    private function authorizeLaporanMonitoring(LaporanSidang $laporan): void
+    {
+        $role = auth()->user()->role;
+        abort_unless(in_array($role, ['panitia', 'pembimbing'], true), 403);
+
+        if ($role === 'pembimbing') {
+            abort_unless(
+                SidangAccess::pembimbingCanAccessSiswa($this->pembimbingId(), (int) $laporan->siswa_id),
+                403
+            );
+        }
+    }
+
     public function laporanStore(Request $request)
     {
         abort_unless(auth()->user()->role === 'siswa', 403);
@@ -189,9 +255,12 @@ class SidangController extends Controller
         $siswaList = $siswaQuery->get();
         $siswaIds = $siswaList->pluck('id');
 
-        $nilai = NilaiSidang::whereIn('siswa_id', $siswaIds)->get()->groupBy('siswa_id');
-        $laporan = LaporanSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
-        $sertifikat = SertifikatSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
+        $nilai = Schema::hasTable('nilai_sidangs')
+            ? NilaiSidang::whereIn('siswa_id', $siswaIds)->get()->groupBy('siswa_id') : collect();
+        $laporan = Schema::hasTable('laporan_sidangs')
+            ? LaporanSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id') : collect();
+        $sertifikat = Schema::hasTable('sertifikat_sidangs')
+            ? SertifikatSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id') : collect();
         $absensiPembekalan = Schema::hasTable('absensi_pembekalans')
             ? DB::table('absensi_pembekalans')->whereIn('siswa_id', $siswaIds)
                 ->selectRaw('siswa_id, status, count(*) as total')->groupBy('siswa_id', 'status')

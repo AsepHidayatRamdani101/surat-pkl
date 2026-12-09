@@ -343,6 +343,7 @@ return [
                  ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
                  ['text' => 'Siswa Siap Dijadwalkan', 'url' => 'sidang/siap-generate', 'icon' => 'fas fa-user-check'],
                  ['text' => 'Penilaian', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-certificate'],
+                 ['text' => 'Monitoring Laporan', 'url' => 'sidang/laporan/admin', 'icon' => 'fas fa-file-alt'],
             ],
         ],
         [
@@ -663,6 +664,7 @@ return [
                  ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
                  ['text' => 'Siswa Siap Disidangkan', 'url' => 'sidang/siap-generate', 'icon' => 'fas fa-user-check'],
                  ['text' => 'Penilaian Sidang', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-star'],
+                 ['text' => 'Monitoring Laporan', 'url' => 'sidang/laporan/admin', 'icon' => 'fas fa-file-alt'],
              ],
          ],
         [

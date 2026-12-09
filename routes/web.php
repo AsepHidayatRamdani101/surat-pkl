@@ -115,6 +115,9 @@ Route::get('/dashboard/panitia/top-guru/export-excel', [DashboardController::cla
 Route::get('/dashboard/panitia/top-guru/export-pdf', [DashboardController::class, 'exportTopGuruPanitiaPdf'])->middleware(['auth'])->name('dashboard.panitia.top-guru.export-pdf');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/sidang/laporan/admin', [SidangController::class, 'laporanAdmin'])->name('sidang.laporan.admin');
+    Route::get('/sidang/laporan/admin/{laporan}/download', [SidangController::class, 'laporanAdminDownload'])->name('sidang.laporan.admin.download');
+    Route::delete('/sidang/laporan/admin/{laporan}', [SidangController::class, 'laporanAdminDestroy'])->name('sidang.laporan.admin.destroy');
     Route::get('/bimbingan', [BimbinganController::class, 'index'])->name('bimbingan.index');
     Route::get('/bimbingan/riwayat', [BimbinganController::class, 'history'])->name('bimbingan.history');
     Route::post('/bimbingan/slot', [BimbinganController::class, 'storeSlot'])->name('bimbingan.slot.store');
@@ -190,10 +193,10 @@ Route::middleware('auth')->group(function () {
   Route::post('/sidang/jadwal/reset-student', [JadwalSidangController::class, 'resetStudent'])->name('sidang.jadwal.reset-student');
   Route::delete('/sidang/jadwal/{id}', [JadwalSidangController::class, 'destroy'])->name('sidang.jadwal.destroy');
 
-    Route::get('/sidang/laporan', [SidangController::class, 'laporan'])->name('sidang.laporan');
-    Route::post('/sidang/laporan', [SidangController::class, 'laporanStore'])->name('sidang.laporan.store');
-    Route::get('/sidang/laporan/download', [SidangController::class, 'laporanDownload'])->name('sidang.laporan.download');
-    Route::get('/sidang/laporan/presentasi', [SidangController::class, 'laporanPresentasi'])->name('sidang.laporan.presentasi');
+     Route::get('/sidang/laporan', [SidangController::class, 'laporan'])->name('sidang.laporan');
+     Route::post('/sidang/laporan', [SidangController::class, 'laporanStore'])->name('sidang.laporan.store');
+     Route::get('/sidang/laporan/download', [SidangController::class, 'laporanDownload'])->name('sidang.laporan.download');
+     Route::get('/sidang/laporan/presentasi', [SidangController::class, 'laporanPresentasi'])->name('sidang.laporan.presentasi');
 
     Route::get('/sidang/penilaian', [SidangController::class, 'penilaian'])->name('sidang.penilaian');
     Route::get('/sidang/penilaian/data', [SidangController::class, 'penilaianData'])->name('sidang.penilaian.data');

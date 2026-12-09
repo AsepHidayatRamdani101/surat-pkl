@@ -24,7 +24,7 @@
             </div>
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-striped table-hover align-middle">
+                    <table id="laporanTable" class="table table-striped table-hover align-middle" style="width: 100%;">
                         <thead>
                             <tr>
                                 <th>No</th>
@@ -49,7 +49,7 @@
                                         @endif
                                     </td>
                                     <td><span class="badge badge-{{ $item->tipe_file === 'pdf' ? 'danger' : 'warning' }}">{{ strtoupper($item->tipe_file) }}</span></td>
-                                    <td>{{ $item->updated_at?->locale('id')->translatedFormat('d F Y H:i') }}</td>
+                                    <td data-order="{{ $item->updated_at?->timestamp }}">{{ $item->updated_at?->locale('id')->translatedFormat('d F Y H:i') }}</td>
                                     <td class="text-center text-nowrap">
                                         <a href="{{ route('sidang.laporan.admin.download', $item) }}" class="btn btn-sm btn-outline-primary" title="Download">
                                             <i class="fas fa-download mr-1"></i> Download
@@ -65,10 +65,6 @@
                                         @endif
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">Belum ada siswa yang mengupload laporan sidang.</td>
-                                </tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -80,4 +76,28 @@
 
 @section('css')
     @include('sidang.partials.table_styles')
+@endsection
+
+@section('js')
+    @include('sidang.partials.table_scripts')
+    <script>
+        $(document).ready(function() {
+            $('#laporanTable').DataTable({
+                order: [[5, 'desc']],
+                columnDefs: [
+                    { targets: [0, 6], orderable: false },
+                    { targets: 6, searchable: false },
+                ],
+                language: {
+                    emptyTable: 'Belum ada siswa yang mengupload laporan sidang.',
+                    search: 'Cari:',
+                    lengthMenu: 'Tampilkan _MENU_ data',
+                    info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+                    infoEmpty: 'Menampilkan 0 data',
+                    zeroRecords: 'Data laporan tidak ditemukan.',
+                    paginate: { previous: 'Sebelumnya', next: 'Berikutnya' },
+                },
+            });
+        });
+    </script>
 @endsection

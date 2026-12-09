@@ -66,6 +66,7 @@
                     <div class="modal-body">
                         <input type="hidden" id="nilaiSiswaId">
                         <div id="laporanInfo" class="mb-3"></div>
+                        <div id="statistikSiswa" class="row mb-3"></div>
                         <table class="table table-bordered table-sm">
                             <thead>
                                 <tr>
@@ -240,19 +241,42 @@
 
             $(document).on('input', '.nilai-input', hitungPreview);
 
-            $(document).on('click', '.btnNilai', function() {
+             $(document).on('click', '.btnNilai', function() {
                 const row = dataCache.find(item => item.id === $(this).data('id'));
                 if (!row) return;
 
                 $('#nilaiSiswaId').val(row.id);
                 $('#nilaiModalTitle').text(`Input Nilai Sidang — ${row.nama_siswa}`);
-                $('#laporanInfo').html(row.laporan
+                 $('#laporanInfo').html(row.laporan
                     ? `<div class="alert alert-light border mb-0 py-2">
                         <i class="fas fa-file-${row.laporan.tipe_file === 'pdf' ? 'pdf text-danger' : 'powerpoint text-warning'} mr-1"></i>
                         Laporan: <a href="${row.laporan.url}" target="_blank">${escapeHtml(row.laporan.judul)}</a></div>`
-                    : '<div class="alert alert-warning mb-0 py-2">Siswa belum mengupload laporan PKL.</div>');
+                     : '<div class="alert alert-warning mb-0 py-2">Siswa belum mengupload laporan PKL.</div>');
 
-                $('.nilai-input, .catatan-input').val('');
+                 const stats = row.statistik || {};
+                 const pembekalan = stats.pembekalan || {};
+                 const pelaksanaan = stats.pelaksanaan || {};
+                 const statCard = (title, icon, color, items) => `
+                     <div class="col-md-6 mb-2">
+                         <div class="border rounded p-2 h-100">
+                             <div class="font-weight-bold text-${color} mb-2"><i class="fas fa-${icon} mr-1"></i>${title}</div>
+                             <div class="row small">
+                                 ${items.map(item => `<div class="col-6 mb-1"><span class="text-muted">${item[0]}</span><br><strong>${item[1]}</strong></div>`).join('')}
+                             </div>
+                         </div>
+                     </div>`;
+                 $('#statistikSiswa').html(
+                     statCard('Pembekalan PKL', 'book-open', 'primary', [
+                         ['Hadir', pembekalan.hadir ?? 0], ['Izin / Sakit / Alpa', `${pembekalan.izin ?? 0} / ${pembekalan.sakit ?? 0} / ${pembekalan.alpa ?? 0}`],
+                         ['Tugas dinilai', pembekalan.tugas_dinilai ?? 0], ['Rata-rata tugas', pembekalan.tugas_rata ?? '-'], ['Sikap terakhir', pembekalan.sikap ?? '-']
+                     ]) +
+                     statCard('Pelaksanaan PKL', 'briefcase', 'success', [
+                         ['Hadir', pelaksanaan.hadir ?? 0], ['Izin / Sakit / Alpa', `${pelaksanaan.izin ?? 0} / ${pelaksanaan.sakit ?? 0} / ${pelaksanaan.alpa ?? 0}`],
+                         ['Resume bulanan', pelaksanaan.resume ?? 0], ['Upload jurnal/absensi', pelaksanaan.jurnal ?? 0], ['Rata-rata praktik', pelaksanaan.nilai_praktik ?? '-']
+                     ])
+                 );
+
+                 $('.nilai-input, .catatan-input').val('');
                 Object.entries(row.nilai || {}).forEach(([kriteriaId, item]) => {
                     $(`.nilai-input[data-kriteria="${kriteriaId}"]`).val(item.nilai);
                     $(`.catatan-input[data-kriteria="${kriteriaId}"]`).val(item.catatan ?? '');

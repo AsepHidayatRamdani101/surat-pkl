@@ -112,11 +112,41 @@ class SidangController extends Controller
         $nilai = NilaiSidang::whereIn('siswa_id', $siswaIds)->get()->groupBy('siswa_id');
         $laporan = LaporanSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
         $sertifikat = SertifikatSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
+        $absensiPembekalan = DB::table('absensi_pembekalans')
+            ->whereIn('siswa_id', $siswaIds)
+            ->selectRaw('siswa_id, status, count(*) as total')
+            ->groupBy('siswa_id', 'status')
+            ->get()->groupBy('siswa_id');
+        $tugasPembekalan = DB::table('nilai_tugas_pembekalans as n')
+            ->join('jawaban_tugas_siswas as j', 'j.id', '=', 'n.jawaban_tugas_siswa_id')
+            ->whereIn('j.siswa_id', $siswaIds)
+            ->selectRaw('j.siswa_id, count(*) as jumlah, avg(n.nilai) as rata')
+            ->groupBy('j.siswa_id')->keyBy('siswa_id');
+        $sikapPembekalan = DB::table('nilai_sikap_pembekalans')
+            ->whereIn('siswa_id', $siswaIds)
+            ->select('siswa_id', 'nilai_sikap')->get()->groupBy('siswa_id');
+        $absensiPkl = DB::table('absensi_pkls')
+            ->whereIn('siswa_id', $siswaIds)
+            ->selectRaw('siswa_id, status, count(*) as total')
+            ->groupBy('siswa_id', 'status')
+            ->get()->groupBy('siswa_id');
+        $resumePkl = DB::table('resume_pkl_bulanans')->whereIn('siswa_id', $siswaIds)
+            ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id');
+        $jurnalPkl = DB::table('upload_absensi_jurnal_pkls')->whereIn('siswa_id', $siswaIds)
+            ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id');
+        $nilaiPraktik = DB::table('sertifikat_penilaians')->whereIn('siswa_id', $siswaIds)
+            ->whereNotNull('nilai')->selectRaw('siswa_id, avg(nilai) as rata')
+            ->groupBy('siswa_id')->pluck('rata', 'siswa_id');
         $totalKriteria = KriteriaSidang::count();
 
-        $rows = $siswaList->map(function ($siswa) use ($nilai, $laporan, $sertifikat, $totalKriteria) {
+        $rows = $siswaList->map(function ($siswa) use ($nilai, $laporan, $sertifikat, $absensiPembekalan, $tugasPembekalan, $sikapPembekalan, $absensiPkl, $resumePkl, $jurnalPkl, $nilaiPraktik, $totalKriteria) {
             $nilaiSiswa = $nilai->get($siswa->id, collect());
             $laporanSiswa = $laporan->get($siswa->id);
+            $pembekalanAbsensi = ($absensiPembekalan->get($siswa->id) ?? collect())->pluck('total', 'status');
+            $pklAbsensi = ($absensiPkl->get($siswa->id) ?? collect())->pluck('total', 'status');
+            $tugas = $tugasPembekalan->get($siswa->id);
+            $sikap = $sikapPembekalan->get($siswa->id, collect());
+            $sikapLabels = ['sangat_baik' => 'Sangat Baik', 'baik' => 'Baik', 'cukup' => 'Cukup', 'perlu_bimbingan' => 'Perlu Bimbingan'];
 
             return [
                 'id' => $siswa->id,
@@ -134,6 +164,26 @@ class SidangController extends Controller
                 ]),
                 'nilai_akhir' => $this->assessmentCalculator()->calculate($nilaiSiswa),
                 'sertifikat' => $sertifikat->has($siswa->id),
+                'statistik' => [
+                    'pembekalan' => [
+                        'hadir' => (int) ($pembekalanAbsensi['hadir'] ?? 0) + (int) ($pembekalanAbsensi['terlambat'] ?? 0),
+                        'izin' => (int) ($pembekalanAbsensi['izin'] ?? 0),
+                        'sakit' => (int) ($pembekalanAbsensi['sakit'] ?? 0),
+                        'alpa' => (int) ($pembekalanAbsensi['alpa'] ?? 0),
+                        'tugas_dinilai' => $tugas ? (int) $tugas->jumlah : 0,
+                        'tugas_rata' => $tugas ? round((float) $tugas->rata, 2) : null,
+                        'sikap' => $sikap->isNotEmpty() ? ($sikapLabels[$sikap->last()->nilai_sikap] ?? '-') : null,
+                    ],
+                    'pelaksanaan' => [
+                        'hadir' => (int) ($pklAbsensi['hadir'] ?? 0) + (int) ($pklAbsensi['terlambat'] ?? 0),
+                        'izin' => (int) ($pklAbsensi['izin'] ?? 0),
+                        'sakit' => (int) ($pklAbsensi['sakit'] ?? 0),
+                        'alpa' => (int) ($pklAbsensi['alpa'] ?? 0),
+                        'resume' => (int) ($resumePkl[$siswa->id] ?? 0),
+                        'jurnal' => (int) ($jurnalPkl[$siswa->id] ?? 0),
+                        'nilai_praktik' => isset($nilaiPraktik[$siswa->id]) ? round((float) $nilaiPraktik[$siswa->id], 2) : null,
+                    ],
+                ],
             ];
         });
 

@@ -340,8 +340,9 @@ return [
             'submenu' => [
                 ['text' => 'Ruangan', 'url' => 'sidang/ruangan', 'icon' => 'fas fa-door-open'],
                 ['text' => 'Kriteria Sidang', 'url' => 'sidang/kriteria', 'icon' => 'fas fa-list-ol'],
-                ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
-                ['text' => 'Penilaian', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-certificate'],
+                 ['text' => 'Jadwal Sidang', 'url' => 'sidang/jadwal', 'icon' => 'fas fa-calendar-alt'],
+                 ['text' => 'Siswa Siap Dijadwalkan', 'url' => 'sidang/siap-generate', 'icon' => 'fas fa-user-check'],
+                 ['text' => 'Penilaian', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-certificate'],
             ],
         ],
         [

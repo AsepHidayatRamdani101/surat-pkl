@@ -54,6 +54,49 @@ class JadwalSidangController extends Controller
         ]);
     }
 
+    public function siapGenerate()
+    {
+        $role = auth()->user()->role;
+        abort_unless(in_array($role, ['panitia', 'pembimbing'], true) || RoleRegistry::has($role), 403);
+
+        $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
+        $students = Siswa::with(['kelas', 'kelompokBimbingan.pembimbing', 'kelompokBimbingan.pembimbings', 'pembimbingBimbingan'])
+            ->whereIn('id', $this->allBimbinganSiswaIds())
+            ->orderBy('kelas_id')
+            ->orderBy('nama_siswa')
+            ->get();
+
+        if ($role === 'pembimbing') {
+            $students = $students->whereIn('id', $this->siswaBimbinganIds($this->pembimbingId()))->values();
+        }
+
+        $eligibility = $this->sidangEligibility($students, $period);
+        $scheduledIds = JadwalSidang::where('jenis', 'sidang')
+            ->where('status', '!=', 'dibatalkan')
+            ->whereIn('siswa_id', $students->pluck('id'))
+            ->pluck('siswa_id')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+
+        $rows = $students->map(function ($siswa) use ($eligibility, $scheduledIds) {
+            $hasPembimbing = (bool) $this->pembimbingUntukSiswa($siswa);
+            $reasons = [];
+            if (isset($eligibility[$siswa->id])) $reasons[] = $eligibility[$siswa->id];
+            if (!$hasPembimbing) $reasons[] = 'belum memiliki guru pembimbing';
+
+            return [
+                'siswa' => $siswa,
+                'siap' => !$reasons && !$scheduledIds->has((int) $siswa->id),
+                'sudah_dijadwalkan' => $scheduledIds->has((int) $siswa->id),
+                'alasan' => $scheduledIds->has((int) $siswa->id)
+                    ? 'sudah memiliki jadwal sidang'
+                    : ($reasons ? implode(' dan ', $reasons) : 'Siap digenerate'),
+            ];
+        });
+
+        return view('sidang.siap-generate', compact('period', 'rows'));
+    }
+
     public function data(Request $request)
     {
         $user = auth()->user();

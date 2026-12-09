@@ -47,12 +47,18 @@ class SidangController extends Controller
 
         $warning = null;
         $laporan = collect();
+        $pembimbingList = Pembimbing::query()->orderBy('nama_pembimbing')->get(['id', 'nama_pembimbing']);
 
         try {
             if (!Schema::hasTable('laporan_sidangs')) {
                 $warning = 'Tabel laporan sidang belum tersedia. Jalankan migration di server.';
             } else {
-                $query = LaporanSidang::with(['siswa.kelas'])
+                $query = LaporanSidang::with([
+                    'siswa.kelas',
+                    'siswa.kelompokBimbingan.pembimbing',
+                    'siswa.kelompokBimbingan.pembimbings',
+                    'siswa.pembimbingBimbingan',
+                ])
                     ->latest('updated_at');
 
                 if ($role === 'pembimbing') {
@@ -67,6 +73,18 @@ class SidangController extends Controller
                 }
 
                 $laporan = $query->get();
+                $laporan->each(function ($item) {
+                    $item->pembimbing_names = collect()
+                        ->merge($item->siswa?->kelompokBimbingan?->flatMap(function ($kelompok) {
+                            return collect([$kelompok->pembimbing])->merge($kelompok->pembimbings);
+                        }) ?? [])
+                        ->merge($item->siswa?->pembimbingBimbingan ?? [])
+                        ->filter()
+                        ->unique('id')
+                        ->pluck('nama_pembimbing')
+                        ->sort()
+                        ->values();
+                });
             }
         } catch (Throwable $exception) {
             report($exception);
@@ -77,6 +95,7 @@ class SidangController extends Controller
             'laporan' => $laporan,
             'canDelete' => $role === 'panitia',
             'warning' => $warning,
+            'pembimbingList' => $pembimbingList,
         ]);
     }
 
@@ -283,7 +302,7 @@ class SidangController extends Controller
         $tugasPembekalan = Schema::hasTable('nilai_tugas_pembekalans') && Schema::hasTable('jawaban_tugas_siswas')
             ? DB::table('nilai_tugas_pembekalans as n')->join('jawaban_tugas_siswas as j', 'j.id', '=', 'n.jawaban_tugas_siswa_id')
                 ->whereIn('j.siswa_id', $siswaIds)->selectRaw('j.siswa_id, count(*) as jumlah, avg(n.nilai) as rata')
-                ->groupBy('j.siswa_id')->keyBy('siswa_id') : collect();
+                ->groupBy('j.siswa_id')->get()->keyBy('siswa_id') : collect();
         $sikapPembekalan = Schema::hasTable('nilai_sikap_pembekalans')
             ? DB::table('nilai_sikap_pembekalans')->whereIn('siswa_id', $siswaIds)
                 ->select('siswa_id', 'nilai_sikap')->get()->groupBy('siswa_id') : collect();

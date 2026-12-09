@@ -26,6 +26,17 @@
                 <span class="badge badge-primary px-3 py-2">{{ $laporan->count() }} berkas</span>
             </div>
             <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label for="filterPembimbing" class="small font-weight-bold mb-1">Filter Pembimbing</label>
+                        <select id="filterPembimbing" class="form-control form-control-sm">
+                            <option value="">Semua Pembimbing</option>
+                            @foreach ($pembimbingList as $pembimbing)
+                                <option value="{{ $pembimbing->nama_pembimbing }}">{{ $pembimbing->nama_pembimbing }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
                 <div class="table-responsive">
                     <table id="laporanTable" class="table table-striped table-hover align-middle" style="width: 100%;">
                         <thead>
@@ -33,6 +44,7 @@
                                 <th>No</th>
                                 <th>Siswa</th>
                                 <th>Kelas</th>
+                                <th>Pembimbing</th>
                                 <th>Judul Laporan</th>
                                 <th>Format</th>
                                 <th>Upload Terakhir</th>
@@ -46,6 +58,7 @@
                                     <td>{{ $loop->iteration }}</td>
                                     <td class="font-weight-bold">{{ $item->siswa?->nama_siswa ?? '-' }}</td>
                                     <td>{{ $item->siswa?->kelas?->nama_kelas ?? '-' }}</td>
+                                    <td>{{ $item->pembimbing_names?->join(', ') ?: '-' }}</td>
                                     <td>
                                         {{ $item->judul }}
                                         @if ($item->keterangan)
@@ -72,7 +85,7 @@
                                 @endforeach
                             @else
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">Belum ada siswa yang mengupload laporan sidang.</td>
+                                    <td colspan="8" class="text-center text-muted py-4">Belum ada siswa yang mengupload laporan sidang.</td>
                                 </tr>
                             @endif
                         </tbody>
@@ -92,10 +105,10 @@
     <script>
         $(document).ready(function() {
             $('#laporanTable').DataTable({
-                order: [[5, 'desc']],
+                order: [[6, 'desc']],
                 columnDefs: [
-                    { targets: [0, 6], orderable: false },
-                    { targets: 6, searchable: false },
+                    { targets: [0, 7], orderable: false },
+                    { targets: 7, searchable: false },
                 ],
                 language: {
                     emptyTable: 'Belum ada siswa yang mengupload laporan sidang.',
@@ -106,6 +119,9 @@
                     zeroRecords: 'Data laporan tidak ditemukan.',
                     paginate: { previous: 'Sebelumnya', next: 'Berikutnya' },
                 },
+            });
+            $('#filterPembimbing').on('change', function() {
+                $('#laporanTable').DataTable().column(3).search(this.value).draw();
             });
         });
     </script>

@@ -79,6 +79,7 @@ class JadwalSidangController extends Controller
             : ($data['pembimbing_id'] ?? null);
         $jumlah = (int) ($data['jumlah_siswa'] ?? 1);
         $durasi = (int) ($data['durasi_menit'] ?? JadwalSidang::DURASI_SIDANG_MENIT);
+        $mulaiKetersediaan = '07:00';
         $tanggalAwal = Carbon::parse($data['tanggal'] ?? today()->toDateString())->startOfDay();
         $tanggalAwal = $tanggalAwal->lt(today()) ? today()->startOfDay() : $tanggalAwal;
         $ruangan = RuanganSidang::orderBy('nama_ruangan')->get(['id', 'nama_ruangan', 'lokasi']);
@@ -96,7 +97,7 @@ class JadwalSidangController extends Controller
 
             $mulaiAwal = !empty($data['jam_mulai'])
                 ? Carbon::parse($hari->toDateString() . ' ' . $data['jam_mulai'])
-                : JamKerjaSidang::pada($hari, JamKerjaSidang::MULAI);
+                : JamKerjaSidang::pada($hari, $mulaiKetersediaan);
             $mulaiAkhir = JamKerjaSidang::pada($hari, JamKerjaSidang::SELESAI);
 
             // Saat waktu belum dipilih, tampilkan beberapa jam kosong pada setiap tanggal.
@@ -104,7 +105,7 @@ class JadwalSidangController extends Controller
             if (!empty($data['jam_mulai'])) {
                 $kandidatMenit[] = $mulaiAwal->hour * 60 + $mulaiAwal->minute;
             } else {
-                for ($menit = 6 * 60 + 30; $menit < 15 * 60; $menit += 5) $kandidatMenit[] = $menit;
+                for ($menit = 7 * 60; $menit < 15 * 60; $menit += 5) $kandidatMenit[] = $menit;
             }
 
             foreach ($kandidatMenit as $menit) {
@@ -113,7 +114,7 @@ class JadwalSidangController extends Controller
                 $awal = $slots[0][0];
                 $akhir = end($slots)[1];
                 $terkunciSampai = $akhir->copy()->addMinutes(JadwalSidang::ISTIRAHAT_SIDANG_MENIT);
-                if ($awal->lt(JamKerjaSidang::pada($hari, JamKerjaSidang::MULAI)) || $akhir->gt($mulaiAkhir)) continue;
+                if ($awal->lt(JamKerjaSidang::pada($hari, $mulaiKetersediaan)) || $akhir->gt($mulaiAkhir)) continue;
                 foreach ($ruangan as $room) {
                     if (!empty($data['ruangan_sidang_id']) && (int) $data['ruangan_sidang_id'] !== (int) $room->id) continue;
                     if ($user->role === 'panitia' && $pembimbingId) {

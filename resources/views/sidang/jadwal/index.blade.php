@@ -191,7 +191,7 @@
                                 </div>
                                 <div class="availability-panel mt-3" id="availabilityFormJadwal">
                                     <div class="font-weight-bold small mb-1"><i class="fas fa-calendar-check mr-1"></i>Slot yang masih kosong</div>
-                                    <div class="availability-result small text-muted">Pilih tanggal, jam, dan ruangan untuk melihat ketersediaan.</div>
+                                    <div class="availability-result small text-muted">Slot tersedia Senin–Jumat pukul 07.00–15.00. Pilih tanggal, jam, dan ruangan untuk melihat ketersediaan.</div>
                                 </div>
                             </div>
                             <div class="modal-footer">
@@ -431,7 +431,7 @@
                                 <div class="alert alert-warning small mt-3 mb-0" id="peringatanSidang" style="display: none;"></div>
                                 <div class="availability-panel mt-3" id="availabilityAturSidang">
                                     <div class="font-weight-bold small mb-1"><i class="fas fa-calendar-check mr-1"></i>Slot yang masih kosong</div>
-                                    <div class="availability-result small text-muted">Pilih tanggal dan jam untuk melihat ketersediaan ruangan.</div>
+                                    <div class="availability-result small text-muted">Slot tersedia Senin–Jumat pukul 07.00–15.00. Pilih tanggal dan jam untuk melihat ketersediaan ruangan.</div>
                                 </div>
                                 <div class="form-group mt-3 mb-0">
                                     <label>Catatan</label>
@@ -507,7 +507,7 @@
                                 </div>
                                 <div class="availability-panel mt-3" id="availabilityPembimbing">
                                     <div class="font-weight-bold small mb-1"><i class="fas fa-calendar-check mr-1"></i>Slot yang masih kosong</div>
-                                    <div class="availability-result small text-muted">Pilih tanggal dan jam untuk melihat ruangan serta waktu yang kosong.</div>
+                                    <div class="availability-result small text-muted">Slot tersedia Senin–Jumat pukul 07.00–15.00. Pilih tanggal dan jam untuk melihat ruangan serta waktu yang kosong.</div>
                                 </div>
                             </div>
                             <div class="modal-footer">

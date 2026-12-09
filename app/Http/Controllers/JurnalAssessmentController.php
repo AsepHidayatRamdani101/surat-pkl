@@ -60,19 +60,27 @@ class JurnalAssessmentController extends Controller
         }
 
         $month = $request->filled('bulan') ? $request->integer('bulan') : 9;
+        $status = $request->input('status');
         abort_unless(array_key_exists($month, JurnalAssessmentService::MONTHS), 422);
         $query = Siswa::with(['kelas', 'jurnalScores' => fn ($q) => $q->where('pkl_period_id', $period->id)->where('tahun', 2026)->where('bulan', $month), 'jurnalScores.pembimbing', 'jurnalAspectScores' => fn ($q) => $q->where('pkl_period_id', $period->id)->where('tahun', 2026)->where('bulan', $month), 'jurnalAspectScores.aspect']);
         $query->when($request->filled('kelas_id'), fn ($q) => $q->where('kelas_id', $request->integer('kelas_id')))
             ->when($request->filled('pembimbing_id'), fn ($q) => $q->whereHas('jurnalScores', fn ($s) => $s->where('pembimbing_id', $request->integer('pembimbing_id'))))
             ->when($request->filled('bulan'), fn ($q) => $q->whereHas('jurnalScores', fn ($s) => $s->where('bulan', $request->integer('bulan'))));
-        $students = $query->orderBy('nama_siswa')->paginate(20)->withQueryString();
+        $students = $query->orderBy('nama_siswa')->get();
+        if (in_array($status, ['lengkap', 'belum_lengkap'], true)) {
+            $students = $students->filter(function ($siswa) use ($status) {
+                $filled = $siswa->jurnalAspectScores->filter(fn ($score) => $score->nilai !== null)->count();
+                $complete = $filled > 0 && $filled === $siswa->jurnalAspectScores->count();
+                return $status === 'lengkap' ? $complete : !$complete;
+            })->values();
+        }
         $kelasList = Kelas::orderBy('nama_kelas')->get(['id', 'nama_kelas']);
         $pembimbingList = Pembimbing::orderBy('nama_pembimbing')->get(['id', 'nama_pembimbing']);
         $incompleteCount = Siswa::where(function ($q) use ($period) {
             $q->whereDoesntHave('jurnalScores', fn ($s) => $s->where('pkl_period_id', $period->id)->where('tahun', 2026)->whereIn('bulan', array_keys(JurnalAssessmentService::MONTHS))->whereNotNull('nilai'))
                 ->orWhereHas('jurnalScores', fn ($s) => $s->where('pkl_period_id', $period->id)->where('tahun', 2026)->whereIn('bulan', array_keys(JurnalAssessmentService::MONTHS))->whereNotNull('nilai'), '<', 3);
         })->count();
-        return view('jurnal.admin.index', compact('period', 'students', 'kelasList', 'pembimbingList', 'incompleteCount', 'month'));
+        return view('jurnal.admin.index', compact('period', 'students', 'kelasList', 'pembimbingList', 'incompleteCount', 'month', 'status'));
     }
 
     public function edit(Siswa $siswa)

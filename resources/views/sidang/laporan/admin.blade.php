@@ -10,8 +10,8 @@
                 {{ session('success') }}
             </div>
         @endif
-        @if (session('warning'))
-            <div class="alert alert-warning">{{ session('warning') }}</div>
+        @if (session('warning') || !empty($warning))
+            <div class="alert alert-warning">{{ session('warning') ?: $warning }}</div>
         @endif
 
         <div class="card sidang-card">
@@ -40,7 +40,8 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($laporan as $item)
+                            @if ($laporan->isNotEmpty())
+                                @foreach ($laporan as $item)
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
                                     <td class="font-weight-bold">{{ $item->siswa?->nama_siswa ?? '-' }}</td>
@@ -68,7 +69,12 @@
                                         @endif
                                     </td>
                                 </tr>
-                            @endforelse
+                                @endforeach
+                            @else
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-4">Belum ada siswa yang mengupload laporan sidang.</td>
+                                </tr>
+                            @endif
                         </tbody>
                     </table>
                 </div>

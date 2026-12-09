@@ -45,30 +45,38 @@ class SidangController extends Controller
         $role = auth()->user()->role;
         abort_unless(in_array($role, ['panitia', 'pembimbing'], true), 403);
 
-        if (!Schema::hasTable('laporan_sidangs')) {
-            return view('sidang.laporan.admin', [
-                'laporan' => collect(),
-                'canDelete' => $role === 'panitia',
-            ])->with('warning', 'Tabel laporan sidang belum tersedia. Jalankan migration di server.');
-        }
+        $warning = null;
+        $laporan = collect();
 
-        $query = LaporanSidang::with(['siswa.kelas'])
-            ->latest('updated_at')
-            ->when($role === 'pembimbing', function ($query) {
-                $pembimbingId = $this->pembimbingId();
-                $query->whereHas('siswa', function ($siswaQuery) use ($pembimbingId) {
-                    $siswaQuery->whereHas('kelompokBimbingan', function ($kelompokQuery) use ($pembimbingId) {
-                        $kelompokQuery->where('kelompok_bimbingan.pembimbing_id', $pembimbingId)
-                            ->orWhereHas('pembimbings', fn ($builder) => $builder->where('pembimbings.id', $pembimbingId));
-                    })->orWhereHas('pembimbingBimbingan', fn ($builder) => $builder->where('pembimbings.id', $pembimbingId))
-                        ->orWhereHas('jadwalSidangPembimbing', fn ($builder) => $builder->where('pembimbing_id', $pembimbingId));
-                });
-            });
-        $laporan = $query->get();
+        try {
+            if (!Schema::hasTable('laporan_sidangs')) {
+                $warning = 'Tabel laporan sidang belum tersedia. Jalankan migration di server.';
+            } else {
+                $query = LaporanSidang::with(['siswa.kelas'])
+                    ->latest('updated_at');
+
+                if ($role === 'pembimbing') {
+                    $pembimbingId = $this->pembimbingId();
+                    $query->whereHas('siswa', function ($siswaQuery) use ($pembimbingId) {
+                        $siswaQuery->whereHas('kelompokBimbingan', function ($kelompokQuery) use ($pembimbingId) {
+                            $kelompokQuery->where('kelompok_bimbingan.pembimbing_id', $pembimbingId)
+                                ->orWhereHas('pembimbings', fn ($builder) => $builder->where('pembimbings.id', $pembimbingId));
+                        })->orWhereHas('pembimbingBimbingan', fn ($builder) => $builder->where('pembimbings.id', $pembimbingId))
+                            ->orWhereHas('jadwalSidangPembimbing', fn ($builder) => $builder->where('pembimbing_id', $pembimbingId));
+                    });
+                }
+
+                $laporan = $query->get();
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+            $warning = 'Data laporan belum dapat dimuat. Pastikan migration database sudah dijalankan.';
+        }
 
         return view('sidang.laporan.admin', [
             'laporan' => $laporan,
             'canDelete' => $role === 'panitia',
+            'warning' => $warning,
         ]);
     }
 

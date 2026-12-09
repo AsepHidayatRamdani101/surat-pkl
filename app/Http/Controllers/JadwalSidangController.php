@@ -55,6 +55,114 @@ class JadwalSidangController extends Controller
         ]);
     }
 
+    /**
+     * Ketersediaan slot sidang untuk ditampilkan sebelum jadwal disimpan.
+     * Validasi bentrok pada proses simpan tetap menjadi pemeriksaan terakhir.
+     */
+    public function availability(Request $request)
+    {
+        $user = auth()->user();
+        abort_unless(in_array($user->role, ['panitia', 'pembimbing'], true), 403);
+
+        $data = $request->validate([
+            'tanggal' => ['nullable', 'date'],
+            'jam_mulai' => ['nullable', 'date_format:H:i'],
+            'durasi_menit' => ['nullable', 'integer', 'min:1', 'max:480'],
+            'jumlah_siswa' => ['nullable', 'integer', 'min:1', 'max:200'],
+            'pembimbing_id' => ['nullable', 'integer', 'exists:pembimbings,id'],
+            'ruangan_sidang_id' => ['nullable', 'integer', 'exists:ruangan_sidangs,id'],
+            'jadwal_id' => ['nullable', 'integer', 'exists:jadwal_sidangs,id'],
+        ]);
+
+        $pembimbingId = $user->role === 'pembimbing'
+            ? $this->pembimbingId()
+            : ($data['pembimbing_id'] ?? null);
+        $jumlah = (int) ($data['jumlah_siswa'] ?? 1);
+        $durasi = (int) ($data['durasi_menit'] ?? JadwalSidang::DURASI_SIDANG_MENIT);
+        $tanggalAwal = Carbon::parse($data['tanggal'] ?? today()->toDateString())->startOfDay();
+        $tanggalAwal = $tanggalAwal->lt(today()) ? today()->startOfDay() : $tanggalAwal;
+        $ruangan = RuanganSidang::orderBy('nama_ruangan')->get(['id', 'nama_ruangan', 'lokasi']);
+        $hasil = [];
+
+        for ($hari = $tanggalAwal->copy(); $hari->lte($tanggalAwal->copy()->addDays(14)); $hari->addDay()) {
+            if ($hari->isWeekend()) continue;
+            $jumlahSlotHari = 0;
+
+            $jadwals = JadwalSidang::whereDate('tanggal', $hari->toDateString())
+                ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'dibatalkan'))
+                ->whereNotNull('jam_mulai')
+                ->when($data['jadwal_id'] ?? null, fn ($q) => $q->where('id', '!=', $data['jadwal_id']))
+                ->get(['id', 'pembimbing_id', 'ruangan_sidang_id', 'jenis', 'jam_mulai', 'jam_selesai', 'jeda_menit']);
+
+            $mulaiAwal = !empty($data['jam_mulai'])
+                ? Carbon::parse($hari->toDateString() . ' ' . $data['jam_mulai'])
+                : JamKerjaSidang::pada($hari, JamKerjaSidang::MULAI);
+            $mulaiAkhir = JamKerjaSidang::pada($hari, JamKerjaSidang::SELESAI);
+
+            // Saat waktu belum dipilih, tampilkan beberapa jam kosong pada setiap tanggal.
+            $kandidatMenit = [];
+            if (!empty($data['jam_mulai'])) {
+                $kandidatMenit[] = $mulaiAwal->hour * 60 + $mulaiAwal->minute;
+            } else {
+                for ($menit = 6 * 60 + 30; $menit < 15 * 60; $menit += 5) $kandidatMenit[] = $menit;
+            }
+
+            foreach ($kandidatMenit as $menit) {
+                $awal = JamKerjaSidang::pada($hari, sprintf('%02d:%02d', intdiv($menit, 60), $menit % 60));
+                $slots = JamKerjaSidang::susun($awal, $jumlah, $durasi);
+                $awal = $slots[0][0];
+                $akhir = end($slots)[1];
+                $terkunciSampai = $akhir->copy()->addMinutes(JadwalSidang::ISTIRAHAT_SIDANG_MENIT);
+                if ($awal->lt(JamKerjaSidang::pada($hari, JamKerjaSidang::MULAI)) || $akhir->gt($mulaiAkhir)) continue;
+                foreach ($ruangan as $room) {
+                    if (!empty($data['ruangan_sidang_id']) && (int) $data['ruangan_sidang_id'] !== (int) $room->id) continue;
+                    if ($user->role === 'panitia' && $pembimbingId) {
+                        $teacherRoom = $jadwals->firstWhere('pembimbing_id', $pembimbingId)?->ruangan_sidang_id;
+                        $roomTeacher = $jadwals->firstWhere('ruangan_sidang_id', $room->id)?->pembimbing_id;
+                        if (($teacherRoom && (int) $teacherRoom !== (int) $room->id)
+                            || ($roomTeacher && (int) $roomTeacher !== (int) $pembimbingId)) continue;
+                    }
+                    $roomConflict = $jadwals->first(function ($row) use ($room, $pembimbingId, $awal, $terkunciSampai) {
+                        $ruanganSama = (int) $row->ruangan_sidang_id === (int) $room->id;
+                        $pembimbingSama = $pembimbingId && (int) $row->pembimbing_id === (int) $pembimbingId;
+                        return ($ruanganSama || $pembimbingSama)
+                            && $this->intervalBentrok($row, $awal, $terkunciSampai);
+                    });
+                    if ($roomConflict) continue;
+                    $hasil[] = [
+                        'tanggal' => $hari->toDateString(),
+                        'jam_mulai' => $awal->format('H:i'),
+                        'jam_selesai' => $akhir->format('H:i'),
+                        'ruangan_id' => $room->id,
+                        'ruangan' => $room->nama_ruangan,
+                    ];
+                    $jumlahSlotHari++;
+                    if ($jumlahSlotHari >= 6) break 2;
+                }
+            }
+            if (count($hasil) >= 60) break;
+        }
+
+        return response()->json([
+            'success' => true,
+            'requested' => [
+                'tanggal' => $data['tanggal'] ?? null,
+                'jam_mulai' => $data['jam_mulai'] ?? null,
+                'ruangan_id' => $data['ruangan_sidang_id'] ?? null,
+            ],
+            'slots' => $hasil,
+        ]);
+    }
+
+    private function intervalBentrok($row, Carbon $mulai, Carbon $akhir): bool
+    {
+        $tanggal = $mulai->toDateString();
+        $rowMulai = Carbon::parse($tanggal . ' ' . $row->jam_mulai);
+        $rowAkhir = Carbon::parse($tanggal . ' ' . $row->jam_selesai);
+        if ($row->jenis === 'sidang') $rowAkhir->addMinutes((int) $row->jeda_menit);
+        return $rowMulai->lt($akhir) && $rowAkhir->gt($mulai);
+    }
+
     public function siapGenerate()
     {
         $role = auth()->user()->role;

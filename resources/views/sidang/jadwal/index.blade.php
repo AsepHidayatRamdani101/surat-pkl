@@ -189,6 +189,10 @@
                                         <input type="text" class="form-control" name="catatan" id="catatan">
                                     </div>
                                 </div>
+                                <div class="availability-panel mt-3" id="availabilityFormJadwal">
+                                    <div class="font-weight-bold small mb-1"><i class="fas fa-calendar-check mr-1"></i>Slot yang masih kosong</div>
+                                    <div class="availability-result small text-muted">Pilih tanggal, jam, dan ruangan untuk melihat ketersediaan.</div>
+                                </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
@@ -425,6 +429,10 @@
                                     </div>
                                 </div>
                                 <div class="alert alert-warning small mt-3 mb-0" id="peringatanSidang" style="display: none;"></div>
+                                <div class="availability-panel mt-3" id="availabilityAturSidang">
+                                    <div class="font-weight-bold small mb-1"><i class="fas fa-calendar-check mr-1"></i>Slot yang masih kosong</div>
+                                    <div class="availability-result small text-muted">Pilih tanggal dan jam untuk melihat ketersediaan ruangan.</div>
+                                </div>
                                 <div class="form-group mt-3 mb-0">
                                     <label>Catatan</label>
                                     <input type="text" class="form-control" name="catatan" maxlength="1000">
@@ -497,6 +505,10 @@
                                     <label>Catatan</label>
                                     <input type="text" class="form-control" name="catatan" maxlength="1000">
                                 </div>
+                                <div class="availability-panel mt-3" id="availabilityPembimbing">
+                                    <div class="font-weight-bold small mb-1"><i class="fas fa-calendar-check mr-1"></i>Slot yang masih kosong</div>
+                                    <div class="availability-result small text-muted">Pilih tanggal dan jam untuk melihat ruangan serta waktu yang kosong.</div>
+                                </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
@@ -527,6 +539,18 @@
             padding: .65rem .9rem;
             line-height: 1.9;
         }
+
+        .availability-panel {
+            background: #f8fbff;
+            border: 1px solid #cfe2ff;
+            border-radius: .4rem;
+            padding: .65rem .8rem;
+        }
+
+        .availability-table {
+            max-height: 180px;
+            overflow-y: auto;
+        }
     </style>
 @endsection
 
@@ -537,7 +561,76 @@
             const isPanitia = @json($role === 'panitia');
             const isPembimbing = @json($role === 'pembimbing');
             const initialJenis = @json($initialJenis ?? '');
+            const availabilityUrl = @json(route('sidang.jadwal.availability'));
             $('#filterJenis').val(initialJenis);
+
+            let availabilityTimer;
+            const escapeHtml = value => $('<div>').text(value ?? '').html();
+            const formatTanggal = value => new Intl.DateTimeFormat('id-ID', {
+                weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
+            }).format(new Date(value + 'T00:00:00'));
+            const tambahMenit = (jam, menit) => {
+                const bagian = jam.split(':').map(Number);
+                const total = bagian[0] * 60 + bagian[1] + menit;
+                return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+            };
+
+            function loadAvailability(panelSelector, params, applySlot) {
+                const panel = $(panelSelector);
+                const result = panel.find('.availability-result');
+                clearTimeout(availabilityTimer);
+                result.html('<i class="fas fa-spinner fa-spin mr-1"></i>Memeriksa slot kosong...');
+                availabilityTimer = setTimeout(() => {
+                    $.get(availabilityUrl, params).done(response => {
+                        const slots = response.slots || [];
+                        if (!slots.length) {
+                            result.html('<span class="text-danger"><i class="fas fa-times-circle mr-1"></i>Tidak ada slot yang cocok dalam 15 hari ke depan. Ubah tanggal, jam, atau ruangan.</span>');
+                            return;
+                        }
+                        const rows = slots.map(slot => `<button type="button" class="list-group-item list-group-item-action py-1 px-2 availability-slot"
+                            data-tanggal="${escapeHtml(slot.tanggal)}" data-jam="${escapeHtml(slot.jam_mulai)}" data-ruangan="${Number(slot.ruangan_id)}">
+                            <strong>${escapeHtml(formatTanggal(slot.tanggal))}</strong> &middot; ${escapeHtml(slot.jam_mulai)}–${escapeHtml(slot.jam_selesai)}
+                            &middot; <span class="text-primary">${escapeHtml(slot.ruangan)}</span>
+                        </button>`).join('');
+                        result.html(`<div class="text-muted mb-1">Klik salah satu slot untuk menggunakannya:</div><div class="list-group availability-table">${rows}</div>`);
+                        panel.off('click.availability').on('click.availability', '.availability-slot', function() {
+                            applySlot({
+                                tanggal: $(this).data('tanggal'),
+                                jam: $(this).data('jam'),
+                                ruangan: String($(this).data('ruangan')),
+                            });
+                        });
+                    }).fail(xhr => {
+                        result.html(`<span class="text-danger">${escapeHtml(xhr.responseJSON?.message || 'Ketersediaan slot gagal dimuat.')}</span>`);
+                    });
+                }, 250);
+            }
+
+            function refreshFormAvailability() {
+                if (!isPanitia || $('#jenis').val() !== 'sidang') return;
+                loadAvailability('#availabilityFormJadwal', {
+                    tanggal: $('#tanggal').val(), jam_mulai: $('#jam_mulai').val(),
+                    ruangan_sidang_id: $('#ruangan_sidang_id').val(), pembimbing_id: $('#pembimbing_id').val(),
+                    jadwal_id: $('#id').val(), durasi_menit: @json($durasiSidang), jumlah_siswa: 1,
+                }, slot => {
+                    $('#tanggal').val(slot.tanggal); $('#jam_mulai').val(slot.jam);
+                    $('#jam_selesai').val(tambahMenit(slot.jam, @json($durasiSidang)));
+                    $('#ruangan_sidang_id').val(slot.ruangan).trigger('change');
+                });
+            }
+
+            function refreshPembimbingAvailability() {
+                const form = $('#formPembimbing');
+                if (!isPembimbing || $('#pembimbingJenis').val() !== 'sidang') return;
+                loadAvailability('#availabilityPembimbing', {
+                    tanggal: form.find('[name="tanggal"]').val(), jam_mulai: form.find('[name="jam_mulai"]').val(),
+                    ruangan_sidang_id: $('#pembimbingRuangan').val(), jadwal_id: $('#pembimbingJadwalId').val(),
+                    durasi_menit: @json($durasiSidang), jumlah_siswa: 1,
+                }, slot => {
+                    form.find('[name="tanggal"]').val(slot.tanggal); form.find('[name="jam_mulai"]').val(slot.jam);
+                    $('#pembimbingRuangan').val(slot.ruangan).trigger('change');
+                });
+            }
 
             const columns = [
                 ...((isPanitia || isPembimbing) ? [{ data: 'pilih', orderable: false, searchable: false, className: 'text-center' }] : []),
@@ -604,6 +697,7 @@
                     form.find('[name="jam_mulai"]').val(button.data('jam_mulai') || '');
                     form.find('[name="catatan"]').val(button.data('catatan') || '');
                     $('#modalPembimbing').modal('show');
+                    refreshPembimbingAvailability();
                     return;
                 }
                 $('#formJadwal')[0].reset();
@@ -618,6 +712,7 @@
                  $('#catatan').val(button.data('catatan') || '');
                  $('#modalTitle').text('Atur Jadwal Per Siswa');
                 $('#modalForm').modal('show');
+                refreshFormAvailability();
             });
 
             $(document).on('click', '.btnHapus', function() {
@@ -816,6 +911,22 @@
                 const kerjaSelesai = keMenit(JAM_KERJA.selesai);
                 const istirahat = JAM_KERJA.istirahat.map(i => ({ ...i, awal: keMenit(i.mulai), akhir: keMenit(i.selesai) }));
 
+                function refreshAturSidangAvailability() {
+                    loadAvailability('#availabilityAturSidang', {
+                        tanggal: $('#aturSidangTanggal').val(),
+                        jam_mulai: $('#aturSidangMulai').val(),
+                        ruangan_sidang_id: $('#aturSidangRuangan').val(),
+                        durasi_menit: DURASI_SIDANG,
+                        jumlah_siswa: Math.max(1, siswaSidangTerpilih().length),
+                    }, slot => {
+                        $('#aturSidangTanggal').val(slot.tanggal);
+                        $('#aturSidangMulai').val(slot.jam);
+                        $('#aturSidangRuangan').val(slot.ruangan);
+                        hitungRingkasanSidang();
+                        refreshAturSidangAvailability();
+                    });
+                }
+
                 // Sama dengan JamKerjaSidang::susun di server: slot yang menabrak istirahat dimajukan.
                 function susunSlot(awal, jumlah) {
                     const slots = [];
@@ -879,9 +990,14 @@
                         + `Waktu selesai dihitung otomatis (${DURASI_SIDANG} menit per siswa).`);
                     hitungRingkasanSidang();
                     $('#modalAturSidang').modal('show');
+                    refreshAturSidangAvailability();
                 });
 
-                $('#aturSidangMulai').on('input change', hitungRingkasanSidang);
+                $('#aturSidangMulai').on('input change', function() {
+                    hitungRingkasanSidang();
+                    refreshAturSidangAvailability();
+                });
+                $('#aturSidangTanggal, #aturSidangRuangan').on('change', refreshAturSidangAvailability);
 
                 $('#formAturSidang').on('submit', function(e) {
                     e.preventDefault();
@@ -903,7 +1019,12 @@
                     $('#pembimbingRuangan').prop('required', sidang);
                     $('.room-required').toggle(sidang);
                     $('.bimbingan-duration').toggle(!sidang);
+                    $('#availabilityPembimbing').toggle(sidang);
+                    if (sidang) refreshPembimbingAvailability();
                 }).trigger('change');
+
+                $('#formPembimbing [name="tanggal"], #formPembimbing [name="jam_mulai"], #pembimbingRuangan')
+                    .on('input change', refreshPembimbingAvailability);
 
                 $('#formPembimbing').on('submit', function(e) {
                     e.preventDefault();
@@ -919,6 +1040,8 @@
             }
 
             if (!isPanitia) return;
+
+            $('#tanggal, #jam_mulai, #ruangan_sidang_id, #pembimbing_id').on('input change', refreshFormAvailability);
 
             $('#gen_jenis').on('change', function() {
                 const sidang = $(this).val() === 'sidang';

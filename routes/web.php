@@ -179,6 +179,7 @@ Route::middleware('auth')->group(function () {
      Route::get('/sidang/siap-generate', [JadwalSidangController::class, 'siapGenerate'])->name('sidang.siap-generate');
      Route::get('/sidang/bimbingan', fn () => redirect()->route('bimbingan.index'))->name('sidang.bimbingan');
     Route::get('/sidang/jadwal/data', [JadwalSidangController::class, 'data'])->name('sidang.jadwal.data');
+    Route::get('/sidang/jadwal/availability', [JadwalSidangController::class, 'availability'])->name('sidang.jadwal.availability');
     Route::post('/sidang/jadwal', [JadwalSidangController::class, 'store'])->name('sidang.jadwal.store');
     Route::post('/sidang/jadwal/sidang', [JadwalSidangController::class, 'storeSidang'])->name('sidang.jadwal.sidang.store');
     Route::post('/sidang/jadwal/{jadwal}/batal', [JadwalSidangController::class, 'cancelSidang'])->name('sidang.jadwal.cancel');

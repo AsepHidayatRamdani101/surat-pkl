@@ -44,7 +44,7 @@ class JadwalSidangController extends Controller
         return view('sidang.jadwal.index', [
             'role' => $role,
             'bisaFilterPembimbing' => $bisaFilterPembimbing,
-            'siswaBelumSidangIds' => $role === 'pembimbing' ? $this->siswaBelumSidang($this->pembimbingId())->all() : [],
+            'siswaSiapSidangIds' => $role === 'pembimbing' ? $this->siswaSiapSidang($this->pembimbingId())->all() : [],
             'jamKerja' => JamKerjaSidang::untukJs(),
             'durasiSidang' => JadwalSidang::DURASI_SIDANG_MENIT,
             'istirahatSidang' => JadwalSidang::ISTIRAHAT_SIDANG_MENIT,
@@ -139,6 +139,21 @@ class JadwalSidangController extends Controller
             ->orderBy('jam_mulai')
             ->get()
             ->groupBy(fn ($item) => $item->siswa_id . ':' . $item->jenis);
+        $siapSidangIds = collect();
+        if ($user->role === 'pembimbing') {
+            $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->first();
+            if ($period) {
+                $siapSidangIds = $students->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->diff(
+                        collect(array_keys($this->sidangEligibility($students, $period)))
+                            ->map(fn ($id) => (int) $id)
+                    )
+                    ->values();
+            }
+        }
+        $scheduledSidangIds = $schedules->flatten()->where('jenis', 'sidang')
+            ->where('status', '!=', 'dibatalkan')->pluck('siswa_id')->map(fn ($id) => (int) $id);
         $rows = $students->flatMap(function ($siswa) use ($jenisList, $schedules) {
             return collect($jenisList)->flatMap(function ($jenis) use ($siswa, $schedules) {
                 $defaultPembimbing = $siswa->kelompokBimbingan->first()?->pembimbing
@@ -166,11 +181,18 @@ class JadwalSidangController extends Controller
                         'jam_selesai' => $jadwal?->jam_selesai,
                          'catatan' => $jadwal?->catatan,
                          'terkunci' => (bool) ($jadwal?->terkunci),
-                         'status' => $jadwal?->status ?? 'terjadwal',
+                        'status' => $jadwal?->status ?? 'terjadwal',
+                        'siap_sidang' => true,
                     ];
                 });
             });
         })->values();
+        $rows = $rows->map(function ($item) use ($user, $siapSidangIds, $scheduledSidangIds) {
+            $item->siap_sidang = $user->role !== 'pembimbing'
+                || $scheduledSidangIds->contains((int) $item->siswa_id)
+                || $siapSidangIds->contains((int) $item->siswa_id);
+            return $item;
+        });
 
         // Baris siswa yang belum dijadwalkan tidak punya tanggal/ruangan, jadi ikut tersaring oleh filter tersebut.
         if ($tanggalDari || $tanggalSampai || $pembimbingFilter || $ruanganFilter) {
@@ -199,7 +221,7 @@ class JadwalSidangController extends Controller
 
         return DataTables::of($rows)
             ->addIndexColumn()
-            ->addColumn('pilih', fn ($item) => '<input type="checkbox" class="row-check" data-id="' . ($item->id ?? '') . '" data-siswa_id="' . $item->siswa_id . '" data-terkunci="' . ($item->terkunci ? 1 : 0) . '"' . ($item->terkunci && $user->role !== 'panitia' ? ' disabled' : '') . '>')
+            ->addColumn('pilih', fn ($item) => '<input type="checkbox" class="row-check" data-id="' . ($item->id ?? '') . '" data-siswa_id="' . $item->siswa_id . '" data-terkunci="' . ($item->terkunci ? 1 : 0) . '" data-siap_sidang="' . ($item->siap_sidang ? 1 : 0) . '"' . (($item->terkunci && $user->role !== 'panitia') || ($user->role === 'pembimbing' && !$item->siap_sidang) ? ' disabled' : '') . '>')
             ->addColumn('nama_siswa', fn ($item) => optional($item->siswa)->nama_siswa ?? '-')
             ->addColumn('kelas', fn ($item) => optional(optional($item->siswa)->kelas)->nama_kelas ?? '-')
             ->addColumn('nama_pembimbing', fn ($item) => optional($item->pembimbing)->nama_pembimbing ?? '-')
@@ -1267,6 +1289,18 @@ class JadwalSidangController extends Controller
             ->map(fn ($id) => (int) $id)
             ->diff($sudah)
             ->values();
+    }
+
+    private function siswaSiapSidang(int $pembimbingId)
+    {
+        $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
+        $students = Siswa::with(['kelompokBimbingan.pembimbing', 'kelompokBimbingan.pembimbings', 'pembimbingBimbingan'])
+            ->whereIn('id', $this->siswaBimbinganIds($pembimbingId))->get();
+        $ineligible = $this->sidangEligibility($students, $period);
+        $scheduled = JadwalSidang::where('jenis', 'sidang')->where('status', '!=', 'dibatalkan')
+            ->whereIn('siswa_id', $students->pluck('id'))->pluck('siswa_id');
+
+        return $students->pluck('id')->diff(array_keys($ineligible))->diff($scheduled)->values();
     }
 
     /**

@@ -28,11 +28,16 @@
                                 Laporan sudah diupload: <strong>{{ $laporan->judul }}</strong>
                                 ({{ strtoupper($laporan->tipe_file) }},
                                 {{ $laporan->updated_at->locale('id')->translatedFormat('d F Y H:i') }})
-                                <a href="{{ asset('storage/' . $laporan->file_path) }}" target="_blank"
-                                    class="btn btn-sm btn-outline-primary ml-2">
-                                    <i class="fas fa-download mr-1"></i> Lihat / Unduh
-                                </a>
-                                <div class="mt-1 text-muted">Upload ulang untuk mengganti berkas lama.</div>
+                                <div class="mt-3">
+                                    <a href="{{ route('sidang.laporan.download') }}" class="btn btn-sm btn-outline-primary mr-1">
+                                        <i class="fas fa-download mr-1"></i> Download
+                                    </a>
+                                    <a href="{{ route('sidang.laporan.presentasi') }}" target="_blank"
+                                        class="btn btn-sm btn-success">
+                                        <i class="fas fa-play mr-1"></i> Presentasikan
+                                    </a>
+                                </div>
+                                <div class="mt-2 text-muted">Upload ulang untuk mengganti berkas lama.</div>
                             </div>
                         @endif
 

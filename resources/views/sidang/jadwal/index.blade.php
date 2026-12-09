@@ -711,6 +711,9 @@
             });
 
             const selectedRows = () => $('.row-check:checked');
+            const selectedReadySidangRows = () => selectedRows().filter(function() {
+                return Number($(this).data('siap_sidang')) === 1;
+            });
             const selectedJadwalIds = () => selectedRows().filter(function() { return Number($(this).data('terkunci')) !== 1; })
                 .map(function() { return $(this).data('id'); }).get().filter(Boolean);
             const selectedTerkunciIds = () => selectedRows().filter(function() { return Number($(this).data('terkunci')) === 1; })
@@ -797,14 +800,15 @@
 
                 const DURASI_SIDANG = @json($durasiSidang);
                 const ISTIRAHAT_SIDANG = @json($istirahatSidang);
-                const siswaBelumSidang = @json($siswaBelumSidangIds).map(Number);
+                 const siswaSiapSidang = @json($siswaSiapSidangIds).map(Number);
                 const fmtJam = menit => String(Math.floor(menit / 60) % 24).padStart(2, '0') + ':' + String(menit % 60).padStart(2, '0');
 
-                const siswaSidangTerpilih = () => {
-                    const dipilih = [...new Set(selectedRows().map(function() { return Number($(this).data('siswa_id')); }).get())]
-                        .filter(id => siswaBelumSidang.includes(id));
-                    return dipilih.length ? dipilih : siswaBelumSidang;
-                };
+                 const siswaSidangTerpilih = () => {
+                     const dipilih = [...new Set(selectedReadySidangRows().map(function() {
+                         return Number($(this).data('siswa_id'));
+                     }).get())].filter(id => siswaSiapSidang.includes(id));
+                     return dipilih.length ? dipilih : siswaSiapSidang;
+                 };
 
                 const JAM_KERJA = @json($jamKerja);
                 const keMenit = jam => { const [h, m] = jam.split(':').map(Number); return h * 60 + m; };
@@ -863,13 +867,13 @@
 
                 $('#btnAturSidang').on('click', function() {
                     const ids = siswaSidangTerpilih();
-                    if (!siswaBelumSidang.length) {
-                        Swal.fire('Perhatian', 'Semua siswa bimbingan Anda sudah memiliki jadwal sidang.', 'info');
+                     if (!siswaSiapSidang.length) {
+                         Swal.fire('Perhatian', 'Tidak ada siswa bimbingan yang siap sidang.', 'info');
                         return;
                     }
                     $('#formAturSidang')[0].reset();
                     $('#aturSidangSiswaInputs').html(ids.map(id => `<input type="hidden" name="siswa_ids[]" value="${id}">`).join(''));
-                    const dipilihManual = selectedRows().length > 0 && ids.length !== siswaBelumSidang.length;
+                     const dipilihManual = selectedReadySidangRows().length > 0 && ids.length !== siswaSiapSidang.length;
                     $('#infoAturSidang').html(`Sidang diatur untuk <strong>${ids.length} siswa ${dipilihManual ? 'terpilih' : 'bimbingan Anda yang belum disidang'}</strong>. `
                         + 'Centang baris siswa terlebih dahulu untuk memilih sebagian saja. '
                         + `Waktu selesai dihitung otomatis (${DURASI_SIDANG} menit per siswa).`);

@@ -20,6 +20,11 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class SidangController extends Controller
 {
@@ -47,30 +52,105 @@ class SidangController extends Controller
 
         $siswa = $this->currentSiswa();
         $lama = LaporanSidang::where('siswa_id', $siswa->id)->first();
+        $oldPath = $lama?->file_path;
 
         $file = $request->file('file');
         $ext = strtolower($file->getClientOriginalExtension());
-        $path = $file->store('laporan-sidang', 'public');
+        $disk = Storage::disk('public');
+        $directory = 'laporan-sidang';
+        $fileName = $siswa->id . '-' . Str::uuid() . '.' . $ext;
+        $path = null;
 
-        if ($lama) {
-            Storage::disk('public')->delete($lama->file_path);
-            $lama->update([
-                'judul' => $data['judul'],
-                'keterangan' => $data['keterangan'] ?? null,
-                'file_path' => $path,
-                'tipe_file' => $ext === 'pdf' ? 'pdf' : 'ppt',
-            ]);
-        } else {
-            LaporanSidang::create([
-                'siswa_id' => $siswa->id,
-                'judul' => $data['judul'],
-                'keterangan' => $data['keterangan'] ?? null,
-                'file_path' => $path,
-                'tipe_file' => $ext === 'pdf' ? 'pdf' : 'ppt',
+        try {
+            if (!$disk->exists($directory) && !$disk->makeDirectory($directory)) {
+                throw new \RuntimeException('Direktori laporan tidak dapat dibuat.');
+            }
+
+            $path = $disk->putFileAs($directory, $file, $fileName);
+            if (!$path || !$disk->exists($path)) {
+                throw new \RuntimeException('Berkas laporan tidak berhasil ditulis ke penyimpanan.');
+            }
+
+            DB::transaction(function () use ($lama, $siswa, $data, $path, $ext) {
+                $payload = [
+                    'judul' => $data['judul'],
+                    'keterangan' => $data['keterangan'] ?? null,
+                    'file_path' => $path,
+                    'tipe_file' => $ext,
+                ];
+
+                $lama
+                    ? $lama->update($payload)
+                    : LaporanSidang::create(['siswa_id' => $siswa->id] + $payload);
+            });
+        } catch (Throwable $exception) {
+            if ($path) {
+                $disk->delete($path);
+            }
+            report($exception);
+            throw ValidationException::withMessages([
+                'file' => 'Berkas tidak dapat disimpan. Silakan coba kembali atau hubungi administrator.',
             ]);
         }
 
+        if ($oldPath && $oldPath !== $path) {
+            $disk->delete($oldPath);
+        }
+
         return redirect()->route('sidang.laporan')->with('success', 'Laporan PKL berhasil diupload.');
+    }
+
+    public function laporanDownload()
+    {
+        [$laporan, $disk] = $this->laporanFileSiswa();
+        $extension = pathinfo($laporan->file_path, PATHINFO_EXTENSION) ?: $laporan->tipe_file;
+        $fileName = Str::slug($laporan->judul) . '.' . $extension;
+
+        return $disk->download($laporan->file_path, $fileName);
+    }
+
+    public function laporanPresentasi()
+    {
+        [$laporan, $disk] = $this->laporanFileSiswa();
+        $extension = strtolower(pathinfo($laporan->file_path, PATHINFO_EXTENSION) ?: $laporan->tipe_file);
+        $fileUrl = URL::temporarySignedRoute(
+            'sidang.laporan.presentasi.file',
+            now()->addHours(2),
+            ['laporan' => $laporan->id]
+        );
+
+        return view('sidang.laporan.presentasi', [
+            'laporan' => $laporan,
+            'extension' => $extension,
+            'fileUrl' => $fileUrl,
+            'officeViewerUrl' => $extension === 'pdf' ? null : 'https://view.officeapps.live.com/op/embed.aspx?src='
+                . rawurlencode($fileUrl),
+        ]);
+    }
+
+    public function laporanPresentasiFile(LaporanSidang $laporan)
+    {
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($laporan->file_path), 404);
+        $extension = strtolower(pathinfo($laporan->file_path, PATHINFO_EXTENSION));
+        $mime = $extension === 'pptx'
+            ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+            : 'application/vnd.ms-powerpoint';
+
+        return response()->file($disk->path($laporan->file_path), [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="presentasi.' . $extension . '"',
+        ]);
+    }
+
+    private function laporanFileSiswa(): array
+    {
+        abort_unless(auth()->user()->role === 'siswa', 403);
+        $laporan = LaporanSidang::where('siswa_id', $this->currentSiswa()->id)->firstOrFail();
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($laporan->file_path), 404, 'Berkas laporan tidak ditemukan di penyimpanan.');
+
+        return [$laporan, $disk];
     }
 
     // ===== Penilaian sidang (pembimbing & panitia) =====
@@ -112,31 +192,30 @@ class SidangController extends Controller
         $nilai = NilaiSidang::whereIn('siswa_id', $siswaIds)->get()->groupBy('siswa_id');
         $laporan = LaporanSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
         $sertifikat = SertifikatSidang::whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
-        $absensiPembekalan = DB::table('absensi_pembekalans')
-            ->whereIn('siswa_id', $siswaIds)
-            ->selectRaw('siswa_id, status, count(*) as total')
-            ->groupBy('siswa_id', 'status')
-            ->get()->groupBy('siswa_id');
-        $tugasPembekalan = DB::table('nilai_tugas_pembekalans as n')
-            ->join('jawaban_tugas_siswas as j', 'j.id', '=', 'n.jawaban_tugas_siswa_id')
-            ->whereIn('j.siswa_id', $siswaIds)
-            ->selectRaw('j.siswa_id, count(*) as jumlah, avg(n.nilai) as rata')
-            ->groupBy('j.siswa_id')->keyBy('siswa_id');
-        $sikapPembekalan = DB::table('nilai_sikap_pembekalans')
-            ->whereIn('siswa_id', $siswaIds)
-            ->select('siswa_id', 'nilai_sikap')->get()->groupBy('siswa_id');
-        $absensiPkl = DB::table('absensi_pkls')
-            ->whereIn('siswa_id', $siswaIds)
-            ->selectRaw('siswa_id, status, count(*) as total')
-            ->groupBy('siswa_id', 'status')
-            ->get()->groupBy('siswa_id');
-        $resumePkl = DB::table('resume_pkl_bulanans')->whereIn('siswa_id', $siswaIds)
-            ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id');
-        $jurnalPkl = DB::table('upload_absensi_jurnal_pkls')->whereIn('siswa_id', $siswaIds)
-            ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id');
-        $nilaiPraktik = DB::table('sertifikat_penilaians')->whereIn('siswa_id', $siswaIds)
-            ->whereNotNull('nilai')->selectRaw('siswa_id, avg(nilai) as rata')
-            ->groupBy('siswa_id')->pluck('rata', 'siswa_id');
+        $absensiPembekalan = Schema::hasTable('absensi_pembekalans')
+            ? DB::table('absensi_pembekalans')->whereIn('siswa_id', $siswaIds)
+                ->selectRaw('siswa_id, status, count(*) as total')->groupBy('siswa_id', 'status')
+                ->get()->groupBy('siswa_id') : collect();
+        $tugasPembekalan = Schema::hasTable('nilai_tugas_pembekalans') && Schema::hasTable('jawaban_tugas_siswas')
+            ? DB::table('nilai_tugas_pembekalans as n')->join('jawaban_tugas_siswas as j', 'j.id', '=', 'n.jawaban_tugas_siswa_id')
+                ->whereIn('j.siswa_id', $siswaIds)->selectRaw('j.siswa_id, count(*) as jumlah, avg(n.nilai) as rata')
+                ->groupBy('j.siswa_id')->keyBy('siswa_id') : collect();
+        $sikapPembekalan = Schema::hasTable('nilai_sikap_pembekalans')
+            ? DB::table('nilai_sikap_pembekalans')->whereIn('siswa_id', $siswaIds)
+                ->select('siswa_id', 'nilai_sikap')->get()->groupBy('siswa_id') : collect();
+        $absensiPkl = Schema::hasTable('absensi_pkls')
+            ? DB::table('absensi_pkls')->whereIn('siswa_id', $siswaIds)
+                ->selectRaw('siswa_id, status, count(*) as total')->groupBy('siswa_id', 'status')
+                ->get()->groupBy('siswa_id') : collect();
+        $resumePkl = Schema::hasTable('resume_pkl_bulanans')
+            ? DB::table('resume_pkl_bulanans')->whereIn('siswa_id', $siswaIds)
+                ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id') : collect();
+        $jurnalPkl = Schema::hasTable('upload_absensi_jurnal_pkls')
+            ? DB::table('upload_absensi_jurnal_pkls')->whereIn('siswa_id', $siswaIds)
+                ->selectRaw('siswa_id, count(*) as total')->groupBy('siswa_id')->pluck('total', 'siswa_id') : collect();
+        $nilaiPraktik = Schema::hasTable('sertifikat_penilaians')
+            ? DB::table('sertifikat_penilaians')->whereIn('siswa_id', $siswaIds)->whereNotNull('nilai')
+                ->selectRaw('siswa_id, avg(nilai) as rata')->groupBy('siswa_id')->pluck('rata', 'siswa_id') : collect();
         $totalKriteria = KriteriaSidang::count();
 
         $rows = $siswaList->map(function ($siswa) use ($nilai, $laporan, $sertifikat, $absensiPembekalan, $tugasPembekalan, $sikapPembekalan, $absensiPkl, $resumePkl, $jurnalPkl, $nilaiPraktik, $totalKriteria) {

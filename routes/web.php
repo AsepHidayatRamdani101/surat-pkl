@@ -192,6 +192,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/sidang/laporan', [SidangController::class, 'laporan'])->name('sidang.laporan');
     Route::post('/sidang/laporan', [SidangController::class, 'laporanStore'])->name('sidang.laporan.store');
+    Route::get('/sidang/laporan/download', [SidangController::class, 'laporanDownload'])->name('sidang.laporan.download');
+    Route::get('/sidang/laporan/presentasi', [SidangController::class, 'laporanPresentasi'])->name('sidang.laporan.presentasi');
 
     Route::get('/sidang/penilaian', [SidangController::class, 'penilaian'])->name('sidang.penilaian');
     Route::get('/sidang/penilaian/data', [SidangController::class, 'penilaianData'])->name('sidang.penilaian.data');
@@ -220,6 +222,10 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__ . '/auth.php';
+
+Route::get('/sidang/laporan/presentasi/file/{laporan}', [SidangController::class, 'laporanPresentasiFile'])
+    ->middleware('signed')
+    ->name('sidang.laporan.presentasi.file');
 
 Route::middleware(['auth'])->group(function () {
     Route::view('/tempat-pkl', 'tempat_pkl');

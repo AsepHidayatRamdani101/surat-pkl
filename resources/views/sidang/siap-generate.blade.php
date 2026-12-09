@@ -17,13 +17,20 @@
     </style>
     <div class="container-fluid pt-3">
         <div class="row mb-3">
-            <div class="col-md-4 mb-2 mb-md-0"><div class="card ready-card border-left-primary"><div class="card-body py-3"><small class="text-muted">Total siswa</small><div class="h4 mb-0">{{ $rows->count() }}</div></div></div></div>
-            <div class="col-md-4 mb-2 mb-md-0"><div class="card ready-card border-left-success"><div class="card-body py-3"><small class="text-muted">Siap digenerate</small><div class="h4 mb-0 text-success">{{ $rows->where('siap', true)->count() }}</div></div></div></div>
-            <div class="col-md-4"><div class="card ready-card border-left-warning"><div class="card-body py-3"><small class="text-muted">Belum siap</small><div class="h4 mb-0 text-warning">{{ $rows->where('siap', false)->count() }}</div></div></div></div>
+            <div class="col-md-3 mb-2 mb-md-0"><div class="card ready-card border-left-primary"><div class="card-body py-3"><small class="text-muted">Total siswa</small><div class="h4 mb-0">{{ $rows->count() }}</div></div></div></div>
+            <div class="col-md-3 mb-2 mb-md-0"><div class="card ready-card border-left-success"><div class="card-body py-3"><small class="text-muted">Siap digenerate</small><div class="h4 mb-0 text-success">{{ $rows->where('status', 'siap')->count() }}</div></div></div></div>
+            <div class="col-md-3 mb-2 mb-md-0"><div class="card ready-card border-left-info"><div class="card-body py-3"><small class="text-muted">Sudah mendapat jadwal</small><div class="h4 mb-0 text-info">{{ $rows->where('status', 'sudah_dijadwalkan')->count() }}</div></div></div></div>
+            <div class="col-md-3"><div class="card ready-card border-left-warning"><div class="card-body py-3"><small class="text-muted">Belum siap</small><div class="h4 mb-0 text-warning">{{ $rows->where('status', 'belum_siap')->count() }}</div></div></div></div>
         </div>
         <div class="card ready-card">
-            <div class="card-header bg-white py-3"><i class="fas fa-info-circle text-info mr-1"></i>Siswa dinyatakan siap jika checklist bimbingan 12 item lengkap, jurnal September–November sudah final dan lengkap, serta sudah memiliki guru pembimbing.</div>
-            <div class="card-body"><div class="table-responsive"><table id="readyStudentsTable" class="table table-striped table-hover w-100"><thead><tr><th>Nama Siswa</th><th>NIS</th><th>Kelas</th><th>Pembimbing</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>@foreach($rows as $row)<tr><td class="font-weight-bold">{{ $row['siswa']->nama_siswa }}</td><td>{{ $row['siswa']->nis }}</td><td>{{ $row['siswa']->kelas->nama_kelas ?? '-' }}</td><td>{{ $row['siswa']->kelompokBimbingan->first()?->pembimbing->nama_pembimbing ?? $row['siswa']->pembimbingBimbingan->first()?->nama_pembimbing ?? '-' }}</td><td data-order="{{ $row['siap'] ? 1 : 0 }}"><span class="badge badge-{{ $row['siap'] ? 'success' : 'warning' }} px-2 py-1">{{ $row['siap'] ? 'Siap digenerate' : 'Belum siap' }}</span></td><td class="{{ $row['siap'] ? 'text-success' : 'text-muted' }}">{{ $row['alasan'] }}</td></tr>@endforeach</tbody></table></div></div>
+            <div class="card-header bg-white py-3"><i class="fas fa-info-circle text-info mr-1"></i>Siswa dinyatakan siap jika checklist bimbingan 12 item lengkap, bimbingan selesai, penilaian jurnal September–November sudah final dan lengkap, serta memiliki guru pembimbing.</div>
+            <div class="card-body"><div class="table-responsive"><table id="readyStudentsTable" class="table table-striped table-hover w-100"><thead><tr><th>Nama Siswa</th><th>NIS</th><th>Kelas</th><th>Pembimbing</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>@foreach($rows as $row)@php
+                $statusTampilan = match ($row['status']) {
+                    'siap' => ['order' => 2, 'warna' => 'success', 'label' => 'Siap digenerate', 'teks' => 'text-success'],
+                    'sudah_dijadwalkan' => ['order' => 1, 'warna' => 'info', 'label' => 'Sudah mendapatkan jadwal', 'teks' => 'text-info'],
+                    default => ['order' => 0, 'warna' => 'warning', 'label' => 'Belum siap', 'teks' => 'text-muted'],
+                };
+            @endphp<tr><td class="font-weight-bold">{{ $row['siswa']->nama_siswa }}</td><td>{{ $row['siswa']->nis }}</td><td>{{ $row['siswa']->kelas->nama_kelas ?? '-' }}</td><td>{{ $row['siswa']->kelompokBimbingan->first()?->pembimbing->nama_pembimbing ?? $row['siswa']->kelompokBimbingan->first()?->pembimbings?->first()?->nama_pembimbing ?? $row['siswa']->pembimbingBimbingan->first()?->nama_pembimbing ?? '-' }}</td><td data-order="{{ $statusTampilan['order'] }}"><span class="badge badge-{{ $statusTampilan['warna'] }} px-2 py-1">{{ $statusTampilan['label'] }}</span></td><td class="{{ $statusTampilan['teks'] }}">{{ $row['alasan'] }}</td></tr>@endforeach</tbody></table></div></div>
         </div>
     </div>
 @endsection

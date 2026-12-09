@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\JadwalSidang;
 use App\Models\BimbinganChecklist;
 use App\Models\BimbinganLog;
-use App\Models\JurnalSubmission;
 use App\Models\JurnalScore;
 use App\Models\Pembimbing;
 use App\Models\PklPeriod;
@@ -82,16 +81,18 @@ class JadwalSidangController extends Controller
 
         $rows = $students->map(function ($siswa) use ($eligibility, $scheduledIds) {
             $hasPembimbing = (bool) $this->pembimbingUntukSiswa($siswa);
+            $sudahDijadwalkan = $scheduledIds->has((int) $siswa->id);
             $reasons = [];
             if (isset($eligibility[$siswa->id])) $reasons[] = $eligibility[$siswa->id];
             if (!$hasPembimbing) $reasons[] = 'belum memiliki guru pembimbing';
 
             return [
                 'siswa' => $siswa,
-                'siap' => !$reasons && !$scheduledIds->has((int) $siswa->id),
-                'sudah_dijadwalkan' => $scheduledIds->has((int) $siswa->id),
-                'alasan' => $scheduledIds->has((int) $siswa->id)
-                    ? 'sudah memiliki jadwal sidang'
+                'status' => $sudahDijadwalkan ? 'sudah_dijadwalkan' : ($reasons ? 'belum_siap' : 'siap'),
+                'siap' => !$reasons && !$sudahDijadwalkan,
+                'sudah_dijadwalkan' => $sudahDijadwalkan,
+                'alasan' => $sudahDijadwalkan
+                    ? 'Sudah mendapatkan jadwal sidang'
                     : ($reasons ? implode(' dan ', $reasons) : 'Siap digenerate'),
             ];
         });
@@ -679,7 +680,7 @@ class JadwalSidangController extends Controller
             }
 
             abort_if($siswaList->isEmpty(), 422, $jenis === 'sidang' && $dilewatiBelumSiap
-                ? 'Tidak ada siswa yang siap dijadwalkan. Bimbingan harus selesai, checklist 12 item lengkap, dan jurnal September–November harus disetujui serta final. Siswa dilewati: ' . implode(', ', array_values($dilewatiBelumSiap)) . '.'
+                ? 'Tidak ada siswa yang siap dijadwalkan. Bimbingan harus selesai, checklist 12 item lengkap, dan penilaian jurnal September–November harus final serta lengkap. Siswa dilewati: ' . implode(', ', array_values($dilewatiBelumSiap)) . '.'
                 : 'Semua siswa sudah memiliki jadwal ' . $jenis . '.');
 
             $tanpaPembimbing = $siswaList->filter(fn ($siswa) => !$this->pembimbingUntukSiswa($siswa));
@@ -1193,7 +1194,7 @@ class JadwalSidangController extends Controller
         $siswaList = Siswa::whereIn('id', $siswaIds)->orderBy('kelas_id')->orderBy('nama_siswa')->get(['id']);
         $period = PklPeriod::where('status', 'aktif')->orderByDesc('mulai')->firstOrFail();
         $eligibility = $this->sidangEligibility($siswaList, $period);
-        abort_if($eligibility, 422, 'Siswa belum dapat mengikuti sidang: ' . implode(', ', array_values($eligibility)) . '. Bimbingan harus selesai, checklist 12 item lengkap, dan jurnal September–November harus disetujui serta final.');
+        abort_if($eligibility, 422, 'Siswa belum dapat mengikuti sidang: ' . implode(', ', array_values($eligibility)) . '. Bimbingan harus selesai, checklist 12 item lengkap, dan penilaian jurnal September–November harus final serta lengkap.');
         $jumlah = $siswaList->count();
         $ruanganId = (int) $data['ruangan_sidang_id'];
 
@@ -1270,8 +1271,8 @@ class JadwalSidangController extends Controller
 
     /**
      * Sidang hanya boleh dibuat untuk siswa yang sudah menyelesaikan bimbingan,
-     * checklist bimbingan penuh, serta jurnal September-November yang sudah
-     * disetujui dan difinalisasi.
+     * checklist bimbingan penuh, serta penilaian jurnal September-November
+     * yang sudah lengkap dan difinalisasi oleh pembimbing.
      * Mengembalikan daftar alasan per siswa yang belum memenuhi syarat.
      */
     private function sidangEligibility($students, PklPeriod $period): array
@@ -1289,13 +1290,6 @@ class JadwalSidangController extends Controller
             ->whereIn('bulan', [9, 10, 11])
             ->where('status', 'final')
             ->whereNotNull('nilai')
-            ->get()
-            ->groupBy('siswa_id');
-        $approvedJournalMonths = JurnalSubmission::where('pkl_period_id', $period->id)
-            ->whereIn('siswa_id', $studentIds)
-            ->where('tahun', 2026)
-            ->whereIn('bulan', [9, 10, 11])
-            ->where('status', 'approved')
             ->get()
             ->groupBy('siswa_id');
         $completedGuidance = BimbinganLog::where('pkl_period_id', $period->id)
@@ -1322,9 +1316,6 @@ class JadwalSidangController extends Controller
             }
             if ($journalMonths->get($studentId, collect())->pluck('bulan')->unique()->count() < 3) {
                 $reasons[] = 'jurnal September–November belum final/lengkap';
-            }
-            if ($approvedJournalMonths->get($studentId, collect())->pluck('bulan')->unique()->count() < 3) {
-                $reasons[] = 'jurnal September–November belum disetujui';
             }
             if ($reasons) {
                 $ineligible[$studentId] = $names->get($studentId) . ': ' . implode(' dan ', $reasons);

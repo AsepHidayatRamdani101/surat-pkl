@@ -54,20 +54,34 @@
                 </form>
             </div>
             <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="thead-light"><tr><th>Tanggal</th><th>Waktu</th><th>Guru</th><th style="min-width:150px">Keterisian</th><th>Status</th><th class="text-center">Aksi</th></tr></thead>
+                <div class="table-responsive schedule-table-wrap">
+                    <table class="table table-hover schedule-table mb-0">
+                        <thead>
+                            <tr>
+                                <th class="date-column">Tanggal</th>
+                                <th class="time-column">Waktu</th>
+                                <th>Guru Pembimbing</th>
+                                <th class="quota-column">Keterisian</th>
+                                <th class="status-column">Status</th>
+                                <th class="action-column text-center">Aksi</th>
+                            </tr>
+                        </thead>
                         <tbody>
                             @forelse ($slots as $slot)
                                 <tr>
-                                    <td>{{ $slot->tanggal->translatedFormat('d F Y') }}</td>
-                                    <td>{{ substr($slot->jam_mulai, 0, 5) }}–{{ substr($slot->jam_selesai, 0, 5) }}</td>
-                                    <td>{{ $slot->pembimbing->nama_pembimbing }}</td>
+                                    <td>
+                                        <div class="date-display">
+                                            <span class="date-number">{{ $slot->tanggal->format('d') }}</span>
+                                            <span><strong>{{ $slot->tanggal->translatedFormat('F Y') }}</strong><small>{{ $slot->tanggal->translatedFormat('l') }}</small></span>
+                                        </div>
+                                    </td>
+                                    <td><span class="time-display"><i class="far fa-clock"></i>{{ substr($slot->jam_mulai, 0, 5) }}–{{ substr($slot->jam_selesai, 0, 5) }}</span></td>
+                                    <td><div class="teacher-display"><span class="teacher-icon"><i class="fas fa-user-tie"></i></span><span>{{ $slot->pembimbing->nama_pembimbing }}</span></div></td>
                                     @php($terisi = $slot->bookings->whereIn('status', ['terpilih', 'selesai'])->count())
                                     @php($persen = $slot->kuota > 0 ? min(100, round($terisi / $slot->kuota * 100)) : 0)
-                                    <td><div class="d-flex justify-content-between small mb-1"><span>{{ $terisi }} siswa</span><strong>{{ $slot->kuota }} kuota</strong></div><div class="progress progress-xs"><div class="progress-bar {{ $persen >= 100 ? 'bg-warning' : 'bg-primary' }}" style="width:{{ $persen }}%"></div></div></td>
-                                    <td><span class="badge badge-{{ $slot->status === 'penuh' ? 'warning' : 'success' }} px-2 py-1">{{ ucfirst($slot->status) }}</span></td>
-                                    <td class="text-center"><a href="{{ route('bimbingan.slot.students', $slot) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye mr-1"></i>Detail</a></td>
+                                    <td><div class="d-flex justify-content-between quota-label mb-1"><span>{{ $terisi }} siswa</span><strong>{{ $terisi }}/{{ $slot->kuota }}</strong></div><div class="progress progress-xs"><div class="progress-bar {{ $persen >= 100 ? 'bg-warning' : 'bg-primary' }}" style="width:{{ $persen }}%"></div></div></td>
+                                    <td><span class="status-badge status-{{ $slot->status === 'penuh' ? 'full' : 'open' }}"><i class="fas fa-circle"></i>{{ ucfirst($slot->status) }}</span></td>
+                                    <td class="text-center"><a href="{{ route('bimbingan.slot.students', $slot) }}" class="btn btn-sm btn-outline-primary detail-button"><i class="fas fa-eye mr-1"></i>Detail</a></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="6" class="text-center text-muted py-5"><i class="far fa-calendar-times fa-2x d-block mb-2"></i>Belum ada jadwal yang sesuai filter.</td></tr>
@@ -76,7 +90,16 @@
                     </table>
                 </div>
             </div>
-            <div class="card-footer">{{ $slots->links() }}</div>
+            @if ($slots->total() > 0)
+                <div class="card-footer bg-white pagination-footer">
+                    <div class="pagination-summary">
+                        Menampilkan <strong>{{ $slots->firstItem() }}–{{ $slots->lastItem() }}</strong> dari <strong>{{ $slots->total() }}</strong> jadwal
+                    </div>
+                    @if ($slots->hasPages())
+                        <div class="pagination-links">{{ $slots->links('pagination::bootstrap-4') }}</div>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <div class="card shadow-sm border-0 mt-3">
@@ -124,9 +147,46 @@
         .summary-warning { background: linear-gradient(135deg,#f6ad37,#d97706); }
         .summary-info { background: linear-gradient(135deg,#38a3db,#1976a3); }
         .summary-danger { background: linear-gradient(135deg,#ef6461,#c43d3a); }
+        .schedule-table-wrap { border-top: 1px solid #edf0f3; }
+        .schedule-table { min-width: 820px; color: #374151; }
+        .schedule-table thead th { border-top: 0; border-bottom: 1px solid #dee2e6; background: #f8fafc; color: #64748b; font-size: .72rem; font-weight: 700; letter-spacing: .04em; padding: .8rem 1rem; text-transform: uppercase; white-space: nowrap; }
+        .schedule-table tbody td { border-color: #edf0f3; padding: .85rem 1rem; vertical-align: middle; }
+        .schedule-table tbody tr:hover { background: #f8fbff; }
+        .date-column { width: 180px; }
+        .time-column { width: 145px; }
+        .quota-column { width: 190px; }
+        .status-column { width: 105px; }
+        .action-column { width: 95px; }
+        .date-display, .teacher-display, .time-display { display: flex; align-items: center; }
+        .date-number { align-items: center; background: #eaf0ff; border-radius: .45rem; color: #4361ee; display: flex; flex: 0 0 38px; font-size: 1rem; font-weight: 700; height: 38px; justify-content: center; margin-right: .65rem; }
+        .date-display strong, .date-display small { display: block; line-height: 1.2; white-space: nowrap; }
+        .date-display small { color: #84909c; font-size: .72rem; margin-top: .15rem; }
+        .time-display { background: #f4f6f8; border-radius: 1rem; display: inline-flex; font-size: .8rem; padding: .35rem .6rem; white-space: nowrap; }
+        .time-display i { color: #64748b; margin-right: .35rem; }
+        .teacher-icon { align-items: center; background: #e8f7f1; border-radius: 50%; color: #169b70; display: flex; flex: 0 0 34px; height: 34px; justify-content: center; margin-right: .55rem; }
+        .teacher-display > span:last-child { font-size: .84rem; font-weight: 600; line-height: 1.25; }
+        .quota-label { color: #64748b; font-size: .72rem; }
         .progress-xs { height: 6px; border-radius: 8px; }
-        .align-middle td { vertical-align: middle; }
-        @media (max-width: 767.98px) { .summary-card { min-height: 82px; padding: .75rem; } .summary-card strong { font-size: 1.45rem; } }
+        .progress-xs .progress-bar { border-radius: 8px; }
+        .status-badge { align-items: center; border-radius: 1rem; display: inline-flex; font-size: .72rem; font-weight: 600; padding: .35rem .6rem; white-space: nowrap; }
+        .status-badge i { font-size: .42rem; margin-right: .4rem; }
+        .status-open { background: #e8f7f1; color: #138a65; }
+        .status-full { background: #fff3dc; color: #b56b00; }
+        .detail-button { border-radius: .4rem; white-space: nowrap; }
+        .pagination-footer { align-items: center; display: flex; justify-content: space-between; min-height: 66px; padding: .75rem 1rem; }
+        .pagination-summary { color: #6c757d; font-size: .8rem; }
+        .pagination-links nav, .pagination-links .pagination { margin: 0; }
+        .pagination-links .page-link { border-color: #e1e6eb; color: #4361ee; min-width: 34px; padding: .38rem .62rem; text-align: center; }
+        .pagination-links .page-item.active .page-link { background-color: #4361ee; border-color: #4361ee; }
+        .pagination-links .page-item.disabled .page-link { color: #adb5bd; }
+        @media (max-width: 767.98px) {
+            .summary-card { min-height: 82px; padding: .75rem; }
+            .summary-card strong { font-size: 1.45rem; }
+            .pagination-footer { align-items: stretch; flex-direction: column; gap: .65rem; }
+            .pagination-summary { text-align: center; }
+            .pagination-links nav > div { justify-content: center !important; }
+            .pagination-links .pagination { flex-wrap: wrap; justify-content: center; }
+        }
     </style>
 @endsection
 

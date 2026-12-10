@@ -33,6 +33,39 @@
                         Belum ada kriteria sidang. Hubungi admin/panitia untuk menginput kriteria penilaian.
                     </div>
                 @else
+                    <div class="row mb-3" id="monitoringCards">
+                        <div class="col-6 col-lg mb-2"><div class="monitor-card border-primary"><span>Total Siswa</span><strong id="monitorTotal">0</strong><i class="fas fa-users text-primary"></i></div></div>
+                        <div class="col-6 col-lg mb-2"><div class="monitor-card border-info"><span>Sudah Upload Laporan</span><strong id="monitorLaporan">0</strong><i class="fas fa-file-upload text-info"></i></div></div>
+                        <div class="col-6 col-lg mb-2"><div class="monitor-card border-success"><span>Nilai Lengkap</span><strong id="monitorLengkap">0</strong><i class="fas fa-check-circle text-success"></i></div></div>
+                        <div class="col-6 col-lg mb-2"><div class="monitor-card border-warning"><span>Belum Lengkap</span><strong id="monitorBelum">0</strong><i class="fas fa-hourglass-half text-warning"></i></div></div>
+                        <div class="col-6 col-lg mb-2"><div class="monitor-card border-purple"><span>Sertifikat Terbit</span><strong id="monitorSertifikat">0</strong><i class="fas fa-certificate text-purple"></i></div></div>
+                    </div>
+                    <div class="filter-penilaian mb-3">
+                        <div class="form-row align-items-end">
+                            <div class="col-md-3 form-group mb-2">
+                                <label class="small mb-1">Cari Siswa</label>
+                                <input type="text" class="form-control form-control-sm" id="filterNama" placeholder="Nama siswa...">
+                            </div>
+                            <div class="col-md-2 form-group mb-2">
+                                <label class="small mb-1">Kelas</label>
+                                <select class="form-control form-control-sm" id="filterKelas"><option value="">Semua Kelas</option></select>
+                            </div>
+                            <div class="col-md-2 form-group mb-2">
+                                <label class="small mb-1">Laporan</label>
+                                <select class="form-control form-control-sm" id="filterLaporan"><option value="">Semua</option><option value="ada">Sudah Upload</option><option value="belum">Belum Upload</option></select>
+                            </div>
+                            <div class="col-md-2 form-group mb-2">
+                                <label class="small mb-1">Progres Nilai</label>
+                                <select class="form-control form-control-sm" id="filterProgres"><option value="">Semua</option><option value="lengkap">Lengkap</option><option value="sebagian">Sebagian</option><option value="belum">Belum Dinilai</option></select>
+                            </div>
+                            <div class="col-md-2 form-group mb-2">
+                                <label class="small mb-1">Sertifikat</label>
+                                <select class="form-control form-control-sm" id="filterSertifikat"><option value="">Semua</option><option value="ada">Sudah Terbit</option><option value="belum">Belum Terbit</option></select>
+                            </div>
+                            <div class="col-md-auto form-group mb-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="resetFilter"><i class="fas fa-undo mr-1"></i>Reset</button></div>
+                        </div>
+                        <small class="text-muted">Data monitoring diperbarui otomatis setelah nilai disimpan atau sertifikat dibuat. <strong id="monitorFiltered">Menampilkan semua siswa.</strong></small>
+                    </div>
                     <table class="table table-striped table-hover" id="penilaianTable" style="width: 100%;">
                         <thead>
                             <tr>
@@ -143,6 +176,15 @@
 
 @section('css')
     @include('sidang.partials.table_styles')
+    <style>
+        .monitor-card { position: relative; min-height: 92px; padding: .8rem 3rem .7rem .85rem; border: 1px solid #e4e7eb; border-left-width: 4px; border-radius: .45rem; background: #fff; }
+        .monitor-card span { display: block; color: #6c757d; font-size: .78rem; line-height: 1.2; }
+        .monitor-card strong { display: block; font-size: 1.65rem; margin-top: .25rem; }
+        .monitor-card i { position: absolute; right: .85rem; top: 50%; transform: translateY(-50%); font-size: 1.4rem; opacity: .8; }
+        .border-purple { border-left-color: #6f42c1 !important; }
+        .text-purple { color: #6f42c1 !important; }
+        .filter-penilaian { background: #f8f9fa; border: 1px solid #e3e6ea; border-radius: .45rem; padding: .75rem .85rem .35rem; }
+    </style>
 @endsection
 
 @section('js')
@@ -152,8 +194,35 @@
             const isPanitia = @json($role === 'panitia');
             const bobotMap = @json($kriteriaList->pluck('bobot', 'id'));
             let dataCache = [];
+            let kelasLoaded = false;
 
             if (!$('#penilaianTable').length) return;
+
+            const nilaiLengkap = row => row.total_kriteria > 0 && row.kriteria_dinilai >= row.total_kriteria;
+            const updateMonitoring = rows => {
+                $('#monitorTotal').text(rows.length);
+                $('#monitorLaporan').text(rows.filter(row => !!row.laporan).length);
+                $('#monitorLengkap').text(rows.filter(nilaiLengkap).length);
+                $('#monitorBelum').text(rows.filter(row => !nilaiLengkap(row)).length);
+                $('#monitorSertifikat').text(rows.filter(row => !!row.sertifikat).length);
+            };
+
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex, row) {
+                if (settings.nTable.id !== 'penilaianTable' || !row) return true;
+                const kelas = $('#filterKelas').val();
+                const laporan = $('#filterLaporan').val();
+                const progres = $('#filterProgres').val();
+                const sertifikat = $('#filterSertifikat').val();
+                if (kelas && row.kelas !== kelas) return false;
+                if (laporan === 'ada' && !row.laporan) return false;
+                if (laporan === 'belum' && row.laporan) return false;
+                if (progres === 'lengkap' && !nilaiLengkap(row)) return false;
+                if (progres === 'sebagian' && !(row.kriteria_dinilai > 0 && !nilaiLengkap(row))) return false;
+                if (progres === 'belum' && row.kriteria_dinilai > 0) return false;
+                if (sertifikat === 'ada' && !row.sertifikat) return false;
+                if (sertifikat === 'belum' && row.sertifikat) return false;
+                return true;
+            });
 
             const columns = [];
             if (isPanitia) {
@@ -219,21 +288,42 @@
                 }
             );
 
-            const table = $('#penilaianTable').DataTable({
-                processing: true,
+             const table = $('#penilaianTable').DataTable({
+                 processing: true,
+                 dom: 'lrtip',
                 ajax: {
                     url: '{{ route('sidang.penilaian.data') }}',
-                    dataSrc: function(response) {
-                        dataCache = response.data || [];
-                        return dataCache;
-                    }
+                     dataSrc: function(response) {
+                         dataCache = response.data || [];
+                         updateMonitoring(dataCache);
+                         if (!kelasLoaded) {
+                             [...new Set(dataCache.map(row => row.kelas).filter(Boolean))].sort().forEach(kelas => {
+                                 $('#filterKelas').append($('<option>', { value: kelas, text: kelas }));
+                             });
+                             kelasLoaded = true;
+                         }
+                         return dataCache;
+                     }
                 },
                 ordering: false,
                 columns: columns,
-                drawCallback: function() {
-                    $('#checkAll').prop('checked', false);
-                    $('#btnGenerateSertifikat').prop('disabled', true);
-                }
+                 drawCallback: function() {
+                     $('#checkAll').prop('checked', false);
+                     $('#btnGenerateSertifikat').prop('disabled', true);
+                     const api = this.api();
+                     const tampil = api.rows({ search: 'applied' }).count();
+                     $('#monitorFiltered').text(tampil === dataCache.length
+                         ? 'Menampilkan semua siswa.'
+                         : `Menampilkan ${tampil} dari ${dataCache.length} siswa.`);
+                 }
+             });
+
+            $('#filterNama').on('input', function() { table.search(this.value).draw(); });
+            $('#filterKelas, #filterLaporan, #filterProgres, #filterSertifikat').on('change', function() { table.draw(); });
+            $('#resetFilter').on('click', function() {
+                $('#filterNama').val('');
+                $('#filterKelas, #filterLaporan, #filterProgres, #filterSertifikat').val('');
+                table.search('').draw();
             });
 
             function hitungPreview() {

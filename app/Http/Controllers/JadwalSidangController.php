@@ -9,6 +9,7 @@ use App\Models\JurnalScore;
 use App\Models\Pembimbing;
 use App\Models\PklPeriod;
 use App\Models\RuanganSidang;
+use App\Models\Sekolah;
 use App\Models\Siswa;
 use App\Support\JamKerjaSidang;
 use App\Support\RoleRegistry;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Yajra\DataTables\Facades\DataTables;
 use Throwable;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class JadwalSidangController extends Controller
 {
@@ -153,6 +155,44 @@ class JadwalSidangController extends Controller
             ],
             'slots' => $hasil,
         ]);
+    }
+
+    public function downloadDocument(Request $request, string $jenis)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+        abort_unless(in_array($jenis, ['berita-acara', 'hadir-penguji', 'hadir-siswa'], true), 404);
+
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'ruangan_sidang_id' => ['required', 'integer', 'exists:ruangan_sidangs,id'],
+        ]);
+
+        $tanggal = Carbon::parse($data['tanggal']);
+        $ruangan = RuanganSidang::findOrFail($data['ruangan_sidang_id']);
+        $jadwal = JadwalSidang::with(['siswa.kelas', 'pembimbing'])
+            ->where('jenis', 'sidang')
+            ->whereDate('tanggal', $tanggal->toDateString())
+            ->where('ruangan_sidang_id', $ruangan->id)
+            ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'dibatalkan'))
+            ->orderBy('jam_mulai')
+            ->get();
+
+        abort_if($jadwal->isEmpty(), 422, 'Tidak ada jadwal sidang pada tanggal dan ruangan tersebut.');
+
+        $judul = [
+            'berita-acara' => 'Berita Acara Sidang PKL',
+            'hadir-penguji' => 'Daftar Hadir Penguji Sidang PKL',
+            'hadir-siswa' => 'Daftar Hadir Siswa Sidang PKL',
+        ][$jenis];
+        $penguji = $jadwal->pluck('pembimbing')->filter()->unique('id')->values();
+        $sekolah = Sekolah::latest('id')->first();
+
+        $pdf = Pdf::loadView('sidang.jadwal.dokumen_pdf', compact(
+            'jenis', 'judul', 'tanggal', 'ruangan', 'jadwal', 'penguji', 'sekolah'
+        ))->setPaper('A4', $jenis === 'berita-acara' ? 'portrait' : 'landscape');
+
+        $namaRuangan = preg_replace('/[^a-z0-9]+/i', '-', strtolower($ruangan->nama_ruangan));
+        return $pdf->download($jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . '.pdf');
     }
 
     private function intervalBentrok($row, Carbon $mulai, Carbon $akhir): bool

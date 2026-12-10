@@ -8,6 +8,8 @@ use App\Models\BimbinganSlot;
 use App\Models\Pembimbing;
 use App\Models\Siswa;
 use App\Services\BimbinganService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -51,22 +53,87 @@ class BimbinganController extends Controller
             return view('bimbingan.siswa.index', compact('period', 'slots', 'history', 'siswa'));
         }
 
+        $filters = $request->validate([
+            'pembimbing_id' => ['nullable', 'integer', 'exists:pembimbings,id'],
+            'tanggal' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', Rule::in(['terbuka', 'penuh'])],
+        ]);
+
         $slots = BimbinganSlot::with(['pembimbing', 'bookings.siswa.kelas'])
             ->where('pkl_period_id', $period->id)
-            ->when($request->filled('pembimbing_id'), fn ($q) => $q->where('pembimbing_id', $request->integer('pembimbing_id')))
+            ->when(! empty($filters['pembimbing_id']), fn ($q) => $q->where('pembimbing_id', $filters['pembimbing_id']))
+            ->when(! empty($filters['tanggal']), fn ($q) => $q->whereDate('tanggal', $filters['tanggal']))
             ->when($request->filled('kelas_id'), fn ($q) => $q->whereHas('bookings.siswa', fn ($siswa) => $siswa->where('kelas_id', $request->integer('kelas_id'))))
             ->when($request->filled('jurusan_id'), fn ($q) => $q->whereHas('bookings.siswa.kelas', fn ($kelas) => $kelas->where('jurusan_id', $request->integer('jurusan_id'))))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when(! empty($filters['status']), fn ($q) => $q->where('status', $filters['status']))
             ->orderBy('tanggal')->orderBy('jam_mulai')->paginate(15)->withQueryString();
         $pembimbingList = Pembimbing::orderBy('nama_pembimbing')->get(['id', 'nama_pembimbing']);
-        $unattendedStudents = Siswa::with('kelas')
+        $unattendedQuery = Siswa::query()
             ->where(function ($q) {
                 $q->whereHas('pembimbingBimbingan')->orWhereHas('kelompokBimbingan');
             })
-            ->whereDoesntHave('bimbinganBookings.slot', fn ($q) => $q->where('pkl_period_id', $period->id))
-            ->orderBy('nama_siswa')->limit(50)->get();
+            ->whereDoesntHave('bimbinganBookings', fn ($q) => $q
+                ->whereIn('status', ['terpilih', 'selesai'])
+                ->whereHas('slot', fn ($slot) => $slot->where('pkl_period_id', $period->id)));
+        $unattendedCount = (clone $unattendedQuery)->count();
+        $unattendedStudents = $unattendedQuery->with('kelas')->orderBy('nama_siswa')->limit(50)->get();
 
-        return view('bimbingan.admin.index', compact('period', 'slots', 'pembimbingList', 'unattendedStudents'));
+        $monitoring = [
+            'total_slot' => BimbinganSlot::where('pkl_period_id', $period->id)->count(),
+            'terbuka' => BimbinganSlot::where('pkl_period_id', $period->id)->where('status', 'terbuka')->count(),
+            'penuh' => BimbinganSlot::where('pkl_period_id', $period->id)->where('status', 'penuh')->count(),
+            'peserta' => BimbinganBooking::whereIn('status', ['terpilih', 'selesai'])
+                ->whereHas('slot', fn ($q) => $q->where('pkl_period_id', $period->id))
+                ->distinct()->count('siswa_id'),
+            'belum' => $unattendedCount,
+        ];
+
+        return view('bimbingan.admin.index', compact('period', 'slots', 'pembimbingList', 'unattendedStudents', 'monitoring'));
+    }
+
+    public function downloadDocument(Request $request, string $jenis)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+        abort_unless(in_array($jenis, ['berita-acara', 'hadir-pembimbing', 'hadir-siswa'], true), 404);
+
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'pembimbing_id' => ['required', 'integer', 'exists:pembimbings,id'],
+            'tempat' => ['required', 'string', 'max:150'],
+        ]);
+
+        $tanggal = Carbon::parse($data['tanggal']);
+        $pembimbing = Pembimbing::findOrFail($data['pembimbing_id']);
+        $slots = BimbinganSlot::with(['bookings' => fn ($query) => $query
+                ->whereIn('status', ['terpilih', 'selesai'])
+                ->with('siswa.kelas')])
+            ->where('pkl_period_id', $this->service->activePeriod()->id)
+            ->where('pembimbing_id', $pembimbing->id)
+            ->whereDate('tanggal', $tanggal->toDateString())
+            ->whereIn('status', ['terbuka', 'penuh'])
+            ->orderBy('jam_mulai')
+            ->get();
+
+        abort_if($slots->isEmpty(), 422, 'Tidak ada jadwal bimbingan pada tanggal dan guru tersebut.');
+
+        $bookings = $slots->flatMap(fn ($slot) => $slot->bookings->map(function ($booking) use ($slot) {
+            $booking->slot_jam_mulai = $slot->jam_mulai;
+            $booking->slot_jam_selesai = $slot->jam_selesai;
+            return $booking;
+        }))->unique('siswa_id')->values();
+        $judul = [
+            'berita-acara' => 'Berita Acara Bimbingan PKL',
+            'hadir-pembimbing' => 'Daftar Hadir Pembimbing PKL',
+            'hadir-siswa' => 'Daftar Hadir Siswa Bimbingan PKL',
+        ][$jenis];
+        $tempat = $data['tempat'];
+
+        $pdf = Pdf::loadView('bimbingan.dokumen_pdf', compact(
+            'jenis', 'judul', 'tanggal', 'pembimbing', 'slots', 'bookings', 'tempat'
+        ))->setPaper('A4', $jenis === 'berita-acara' ? 'portrait' : 'landscape');
+
+        $namaGuru = trim(preg_replace('/[^a-z0-9]+/i', '-', strtolower($pembimbing->nama_pembimbing)), '-');
+        return $pdf->download($jenis . '-bimbingan-' . $tanggal->format('Y-m-d') . '-' . $namaGuru . '.pdf');
     }
 
     public function storeSlot(Request $request)

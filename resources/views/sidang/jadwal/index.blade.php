@@ -39,6 +39,9 @@
                         <button class="btn btn-outline-warning btn-sm mr-2" id="btnBukaKunciTerpilih" disabled>
                             <i class="fas fa-unlock mr-1"></i> Buka Kunci Terpilih (<span id="jumlahTerkunci">0</span>)
                         </button>
+                        <button class="btn btn-outline-success btn-sm mr-2" id="btnDokumenSidang">
+                            <i class="fas fa-file-pdf mr-1"></i> Dokumen Sidang
+                        </button>
                     @endif
                     @if (in_array($role, ['panitia', 'pembimbing']))
                         <button class="btn btn-outline-danger btn-sm mr-2" id="btnHapusTerpilih" disabled>
@@ -116,6 +119,49 @@
                 </table>
             </div>
         </div>
+
+        @if ($role === 'panitia')
+            <div class="modal fade" id="modalDokumenSidang" tabindex="-1" role="dialog">
+                <div class="modal-dialog" role="document">
+                    <form id="formDokumenSidang">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title"><i class="fas fa-file-pdf mr-1"></i> Download Dokumen Sidang</h5>
+                                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="alert alert-info small">Dokumen dibuat berdasarkan jadwal sidang pada tanggal dan ruangan yang dipilih.</div>
+                                <div class="form-group">
+                                    <label>Tanggal Sidang <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="dokumenTanggal" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Ruangan <span class="text-danger">*</span></label>
+                                    <select class="form-control" id="dokumenRuangan" required>
+                                        <option value="">-- Pilih Ruangan --</option>
+                                        @foreach ($ruangan as $item)
+                                            <option value="{{ $item->id }}">{{ $item->nama_ruangan }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="form-group mb-0">
+                                    <label>Jenis Dokumen <span class="text-danger">*</span></label>
+                                    <select class="form-control" id="dokumenJenis" required>
+                                        <option value="berita-acara">Berita Acara Sidang</option>
+                                        <option value="hadir-penguji">Daftar Hadir Penguji</option>
+                                        <option value="hadir-siswa">Daftar Hadir Siswa</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
+                                <button type="submit" class="btn btn-success"><i class="fas fa-download mr-1"></i> Download PDF</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
 
         @if ($role === 'panitia')
             {{-- Modal jadwal manual --}}
@@ -1040,6 +1086,24 @@
             }
 
             if (!isPanitia) return;
+
+            $('#btnDokumenSidang').on('click', function() {
+                $('#dokumenTanggal').val($('#filterTanggalDari').val() || '');
+                $('#dokumenRuangan').val($('#filterRuangan').val() || '');
+                $('#modalDokumenSidang').modal('show');
+            });
+
+            $('#formDokumenSidang').on('submit', function(e) {
+                e.preventDefault();
+                const jenis = $('#dokumenJenis').val();
+                const tanggal = $('#dokumenTanggal').val();
+                const ruangan = $('#dokumenRuangan').val();
+                if (!jenis || !tanggal || !ruangan) return;
+                const url = @json(url('/sidang/jadwal/dokumen')) + '/' + encodeURIComponent(jenis)
+                    + '?tanggal=' + encodeURIComponent(tanggal)
+                    + '&ruangan_sidang_id=' + encodeURIComponent(ruangan);
+                window.location.href = url;
+            });
 
             $('#tanggal, #jam_mulai, #ruangan_sidang_id, #pembimbing_id').on('input change', refreshFormAvailability);
 

@@ -120,6 +120,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/sidang/laporan/admin/{laporan}', [SidangController::class, 'laporanAdminDestroy'])->name('sidang.laporan.admin.destroy');
     Route::get('/bimbingan', [BimbinganController::class, 'index'])->name('bimbingan.index');
     Route::get('/bimbingan/riwayat', [BimbinganController::class, 'history'])->name('bimbingan.history');
+    Route::get('/bimbingan/dokumen/{jenis}', [BimbinganController::class, 'downloadDocument'])->name('bimbingan.dokumen');
     Route::post('/bimbingan/slot', [BimbinganController::class, 'storeSlot'])->name('bimbingan.slot.store');
     Route::put('/bimbingan/slot/{slot}', [BimbinganController::class, 'updateSlot'])->name('bimbingan.slot.update');
      Route::post('/bimbingan/slot/{slot}/book', [BimbinganController::class, 'book'])->name('bimbingan.slot.book');
@@ -180,6 +181,7 @@ Route::middleware('auth')->group(function () {
      Route::get('/sidang/bimbingan', fn () => redirect()->route('bimbingan.index'))->name('sidang.bimbingan');
     Route::get('/sidang/jadwal/data', [JadwalSidangController::class, 'data'])->name('sidang.jadwal.data');
     Route::get('/sidang/jadwal/availability', [JadwalSidangController::class, 'availability'])->name('sidang.jadwal.availability');
+    Route::get('/sidang/jadwal/dokumen/{jenis}', [JadwalSidangController::class, 'downloadDocument'])->name('sidang.jadwal.dokumen');
     Route::post('/sidang/jadwal', [JadwalSidangController::class, 'store'])->name('sidang.jadwal.store');
     Route::post('/sidang/jadwal/sidang', [JadwalSidangController::class, 'storeSidang'])->name('sidang.jadwal.sidang.store');
     Route::post('/sidang/jadwal/{jadwal}/batal', [JadwalSidangController::class, 'cancelSidang'])->name('sidang.jadwal.cancel');

@@ -344,6 +344,15 @@ return [
                  ['text' => 'Siswa Siap Dijadwalkan', 'url' => 'sidang/siap-generate', 'icon' => 'fas fa-user-check'],
                  ['text' => 'Penilaian', 'url' => 'sidang/penilaian', 'icon' => 'fas fa-certificate'],
                  ['text' => 'Monitoring Laporan', 'url' => 'sidang/laporan/admin', 'icon' => 'fas fa-file-alt'],
+                 [
+                     'text' => 'Dokumen Sidang',
+                     'icon' => 'fas fa-folder-open',
+                     'submenu' => [
+                         ['text' => 'Berita Acara', 'url' => 'sidang/jadwal/dokumen/berita-acara/form', 'icon' => 'fas fa-file-signature'],
+                         ['text' => 'Daftar Peserta', 'url' => 'sidang/jadwal/dokumen/hadir-siswa/form', 'icon' => 'fas fa-users'],
+                         ['text' => 'Daftar Penguji', 'url' => 'sidang/jadwal/dokumen/hadir-penguji/form', 'icon' => 'fas fa-user-tie'],
+                     ],
+                 ],
             ],
         ],
         [
@@ -353,6 +362,15 @@ return [
             'submenu' => [
                 ['text' => 'Monitoring Jadwal', 'url' => 'bimbingan', 'icon' => 'fas fa-calendar-alt'],
                 ['text' => 'Riwayat Bimbingan', 'url' => 'bimbingan/riwayat', 'icon' => 'fas fa-history'],
+                [
+                    'text' => 'Dokumen Bimbingan',
+                    'icon' => 'fas fa-folder-open',
+                    'submenu' => [
+                        ['text' => 'Berita Acara', 'url' => 'bimbingan/dokumen/berita-acara/form', 'icon' => 'fas fa-file-signature'],
+                        ['text' => 'Daftar Peserta', 'url' => 'bimbingan/dokumen/hadir-siswa/form', 'icon' => 'fas fa-users'],
+                        ['text' => 'Daftar Pembimbing', 'url' => 'bimbingan/dokumen/hadir-pembimbing/form', 'icon' => 'fas fa-user-tie'],
+                    ],
+                ],
             ],
         ],
         [
@@ -398,6 +416,7 @@ return [
                 ['text' => 'Surat Izin', 'url' => 'surat-izin-ortu', 'icon' => 'fas fa-file-alt'],
                 ['text' => 'Tempat PKL', 'url' => 'tempat-pkl', 'icon' => 'fas fa-briefcase'],
                 ['text' => 'Monitoring PKL', 'url' => 'monitoring', 'icon' => 'fas fa-eye'],
+                ['text' => 'Checklist Dokumen', 'url' => 'monitoring/pengembalian-dokumen', 'icon' => 'fas fa-clipboard-check'],
             ],
         ],
         // Menu untuk Kepala Program

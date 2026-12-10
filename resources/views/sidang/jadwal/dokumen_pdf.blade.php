@@ -5,7 +5,7 @@
     <title>{{ $judul }}</title>
     <style>
         @page { margin: 14mm 15mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #111; }
+        body { font-family: 'Times New Roman', Times, serif; font-size: 11px; color: #111; }
         .header { text-align: center; border-bottom: 3px double #111; padding-bottom: 8px; margin-bottom: 16px; }
         .header h2, .header h3 { margin: 2px 0; }
         .header h2 { font-size: 16px; }
@@ -21,18 +21,20 @@
         .signature-cell { height: 31px; }
         .statement { line-height: 1.65; text-align: justify; margin: 12px 0; }
         .signatures { width: 100%; border-collapse: collapse; margin-top: 25px; page-break-inside: avoid; }
-        .signatures td { width: 50%; text-align: center; vertical-align: top; }
+        .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 5px; }
         .signature-space { height: 58px; }
+        .signature-name { display: inline-block; min-width: 150px; font-weight: bold; text-decoration: underline; }
+        .signature-nip { margin-top: 2px; font-size: 9.5px; }
         .small { font-size: 9px; }
     </style>
 </head>
 <body>
-    <div class="header">
-        <h2>PEMERINTAH DAERAH PROVINSI JAWA BARAT</h2>
-        <h3>DINAS PENDIDIKAN</h3>
-        <h2>SMK NEGERI 8 GARUT</h2>
-        <div class="small">Dokumen Pelaksanaan Sidang Praktik Kerja Lapangan (PKL)</div>
-    </div>
+    @include('partials.kop_surat_default', [
+        'kopLogo' => public_path('LogoJabar.png'),
+        'kopOuterStyle' => 'margin-top: 0;',
+        'kopLogoWidth' => 82,
+        'kopHrStyle' => 'margin-top: 8px; border: 1px solid #111827;',
+    ])
 
     <div class="title">{{ strtoupper($judul) }}</div>
     <table class="meta">
@@ -64,12 +66,6 @@
             </tbody>
         </table>
         <p class="statement">Demikian berita acara ini dibuat dengan sebenarnya untuk dapat digunakan sebagaimana mestinya.</p>
-        <table class="signatures">
-            <tr>
-                <td>Mengetahui,<br>Panitia Sidang PKL<div class="signature-space"></div><strong>(........................................)</strong></td>
-                <td>Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}<br>Penguji Sidang<div class="signature-space"></div><strong>{{ $penguji->first()?->nama_pembimbing ?? '(........................................)' }}</strong><br>{{ $penguji->first()?->nip_pembimbing ? 'NIP. ' . $penguji->first()->nip_pembimbing : '' }}</td>
-            </tr>
-        </table>
     @elseif ($jenis === 'hadir-penguji')
         <table class="data">
             <thead><tr><th style="width: 6%">No</th><th>Nama Penguji</th><th style="width: 24%">NIP</th><th style="width: 22%">Jabatan</th><th style="width: 20%">Tanda Tangan</th></tr></thead>
@@ -105,5 +101,28 @@
             </tbody>
         </table>
     @endif
+
+    <table class="signatures">
+        <tr>
+            <td>
+                Mengetahui,<br>Kepala SMK Negeri 8 Garut
+                <div class="signature-space"></div>
+                <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
+                <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
+            </td>
+            <td>
+                Penguji Sidang PKL
+                <div class="signature-space"></div>
+                <span class="signature-name">{{ $penguji->first()?->nama_pembimbing ?? '........................................' }}</span>
+                <div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div>
+            </td>
+            <td>
+                Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}<br>Panitia Sidang PKL
+                <div class="signature-space"></div>
+                <span class="signature-name">........................................</span>
+                <div class="signature-nip">NIP. ........................................</div>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>

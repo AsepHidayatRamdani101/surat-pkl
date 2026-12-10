@@ -374,6 +374,9 @@
         @endif
         <button class="btn btn-temp" type="button" onclick="document.getElementById('tempEditOverlay').classList.add('open')">Edit Sementara (Tidak Disimpan)</button>
         <a class="btn btn-primary" href="{{ $downloadUrl }}">Download PDF</a>
+        @if (!empty($valueOnlyUrl))
+            <a class="btn" href="{{ $valueOnlyUrl }}" target="_blank">Cetak Nilai Saja</a>
+        @endif
         <button class="btn" onclick="window.print()">Print</button>
         <a class="btn" href="{{ $backUrl ?? route('dashboard') }}">Kembali</a>
     </div>

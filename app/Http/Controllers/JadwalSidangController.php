@@ -181,8 +181,8 @@ class JadwalSidangController extends Controller
 
         $judul = [
             'berita-acara' => 'Berita Acara Sidang PKL',
-            'hadir-penguji' => 'Daftar Hadir Penguji Sidang PKL',
-            'hadir-siswa' => 'Daftar Hadir Siswa Sidang PKL',
+            'hadir-penguji' => 'Daftar Penguji Sidang PKL',
+            'hadir-siswa' => 'Daftar Peserta Sidang PKL',
         ][$jenis];
         $penguji = $jadwal->pluck('pembimbing')->filter()->unique('id')->values();
         $sekolah = Sekolah::latest('id')->first();
@@ -193,6 +193,36 @@ class JadwalSidangController extends Controller
 
         $namaRuangan = preg_replace('/[^a-z0-9]+/i', '-', strtolower($ruangan->nama_ruangan));
         return $pdf->download($jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . '.pdf');
+    }
+
+    public function documentForm(string $jenis)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+        abort_unless(in_array($jenis, ['berita-acara', 'hadir-penguji', 'hadir-siswa'], true), 404);
+
+        $dokumen = [
+            'berita-acara' => [
+                'judul' => 'Berita Acara Sidang',
+                'deskripsi' => 'Berita acara pelaksanaan sidang PKL berdasarkan tanggal dan ruangan.',
+                'ikon' => 'fas fa-file-signature',
+            ],
+            'hadir-siswa' => [
+                'judul' => 'Daftar Peserta Sidang',
+                'deskripsi' => 'Daftar peserta sidang beserta jadwal dan kolom tanda tangan.',
+                'ikon' => 'fas fa-users',
+            ],
+            'hadir-penguji' => [
+                'judul' => 'Daftar Penguji Sidang',
+                'deskripsi' => 'Daftar penguji sidang beserta NIP, jabatan, dan kolom tanda tangan.',
+                'ikon' => 'fas fa-user-tie',
+            ],
+        ][$jenis];
+
+        return view('sidang.jadwal.dokumen_form', [
+            'jenis' => $jenis,
+            'dokumen' => $dokumen,
+            'ruangan' => RuanganSidang::orderBy('nama_ruangan')->get(),
+        ]);
     }
 
     private function intervalBentrok($row, Carbon $mulai, Carbon $akhir): bool

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\FormatsExcelSheets;
 use App\Models\Monitoring;
+use App\Models\DocumentReturnChecklist;
+use App\Models\Kelas;
 use App\Models\Pembimbing;
 use App\Models\Perusahaan;
 use App\Models\Siswa;
@@ -78,6 +80,93 @@ class MonitoringController extends Controller
     public function data(Request $request)
     {
         return $this->index($request);
+    }
+
+    public function documentReturns(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'panitia' || \App\Support\RoleRegistry::has(auth()->user()->role), 403);
+
+        $monitoring = in_array((int) $request->input('monitoring', 1), [1, 2], true)
+            ? (int) $request->input('monitoring', 1)
+            : 1;
+        $status = in_array($request->input('status'), ['lengkap', 'belum'], true) ? $request->input('status') : null;
+
+        $query = TempatPkl::with(['siswa.kelas', 'perusahaan', 'pembimbing', 'documentReturnChecklist.updatedBy'])
+            ->whereHas('siswa')
+            ->when($request->filled('q'), function ($builder) use ($request) {
+                $keyword = trim((string) $request->input('q'));
+                $builder->whereHas('siswa', fn ($siswa) => $siswa
+                    ->where('nama_siswa', 'like', "%{$keyword}%")
+                    ->orWhere('nis', 'like', "%{$keyword}%"));
+            })
+            ->when($request->filled('kelas_id'), fn ($builder) => $builder->whereHas('siswa', fn ($siswa) => $siswa->where('kelas_id', $request->integer('kelas_id'))))
+            ->when($request->filled('pembimbing_id'), fn ($builder) => $builder->where('pembimbing_id', $request->integer('pembimbing_id')))
+            ->when($request->filled('perusahaan_id'), fn ($builder) => $builder->where('perusahaan_id', $request->integer('perusahaan_id')));
+
+        $total = (clone $query)->count();
+        $lengkap = (clone $query)->whereHas('documentReturnChecklist', function ($checklist) use ($monitoring) {
+            $checklist->where($monitoring === 1 ? 'monitoring_1_sppd' : 'monitoring_2_sppd', true);
+            if ($monitoring === 2) $checklist->where('monitoring_2_sertifikat', true);
+        })->count();
+
+        if ($status === 'lengkap') {
+            $query->whereHas('documentReturnChecklist', function ($checklist) use ($monitoring) {
+                $checklist->where($monitoring === 1 ? 'monitoring_1_sppd' : 'monitoring_2_sppd', true);
+                if ($monitoring === 2) $checklist->where('monitoring_2_sertifikat', true);
+            });
+        } elseif ($status === 'belum') {
+            $query->where(function ($builder) use ($monitoring) {
+                $builder->whereDoesntHave('documentReturnChecklist')
+                    ->orWhereHas('documentReturnChecklist', function ($checklist) use ($monitoring) {
+                        $checklist->where($monitoring === 1 ? 'monitoring_1_sppd' : 'monitoring_2_sppd', false);
+                        if ($monitoring === 2) $checklist->orWhere('monitoring_2_sertifikat', false);
+                    });
+            });
+        }
+
+        $placements = $query->orderBy(
+                Siswa::select('nama_siswa')->whereColumn('siswa.id', 'tempat_pkl.siswa_id')
+            )->paginate(25)->withQueryString();
+
+        return view('monitoring.document_returns', [
+            'monitoring' => $monitoring,
+            'placements' => $placements,
+            'summary' => ['total' => $total, 'lengkap' => $lengkap, 'belum' => max(0, $total - $lengkap)],
+            'kelasList' => Kelas::orderBy('nama_kelas')->get(['id', 'nama_kelas']),
+            'pembimbingList' => Pembimbing::orderBy('nama_pembimbing')->get(['id', 'nama_pembimbing']),
+            'perusahaanList' => Perusahaan::orderBy('nama_perusahaan')->get(['id', 'nama_perusahaan']),
+        ]);
+    }
+
+    public function updateDocumentReturn(Request $request, TempatPkl $tempatPkl)
+    {
+        abort_unless(auth()->user()->role === 'panitia' || \App\Support\RoleRegistry::has(auth()->user()->role), 403);
+
+        $data = $request->validate([
+            'monitoring' => ['required', 'integer', 'in:1,2'],
+            'monitoring_1_sppd' => ['nullable', 'boolean'],
+            'monitoring_2_sppd' => ['nullable', 'boolean'],
+            'monitoring_2_sertifikat' => ['nullable', 'boolean'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $checklist = DocumentReturnChecklist::firstOrNew(['tempat_pkl_id' => $tempatPkl->id]);
+        if ((int) $data['monitoring'] === 1) {
+            $checklist->monitoring_1_sppd = $request->boolean('monitoring_1_sppd');
+            $checklist->monitoring_1_received_at = $checklist->monitoring_1_sppd
+                ? ($checklist->monitoring_1_received_at ?: today()) : null;
+        } else {
+            $checklist->monitoring_2_sppd = $request->boolean('monitoring_2_sppd');
+            $checklist->monitoring_2_sertifikat = $request->boolean('monitoring_2_sertifikat');
+            $lengkap = $checklist->monitoring_2_sppd && $checklist->monitoring_2_sertifikat;
+            $checklist->monitoring_2_received_at = $lengkap
+                ? ($checklist->monitoring_2_received_at ?: today()) : null;
+        }
+        $checklist->catatan = $data['catatan'] ?? null;
+        $checklist->updated_by = auth()->id();
+        $checklist->save();
+
+        return back()->with('success', 'Checklist pengembalian dokumen berhasil diperbarui.');
     }
 
 

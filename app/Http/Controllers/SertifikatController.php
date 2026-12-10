@@ -251,6 +251,7 @@ class SertifikatController extends Controller
         }
 
         $data['downloadUrl'] = route('sertifikat.admin.pelaksanaan.download', $siswa->id);
+        $data['valueOnlyUrl'] = route('sertifikat.admin.pelaksanaan.nilai-saja', $siswa->id);
         $data['backUrl'] = route('sertifikat.admin.index');
         $data['editDataUrl'] = route('sertifikat.admin.pelaksanaan.data.edit', $siswa->id);
 
@@ -330,6 +331,29 @@ class SertifikatController extends Controller
         $pdf = Pdf::loadView('sertifikat.pelaksanaan_pdf', $data)->setPaper('A4', 'landscape');
 
         return $pdf->download('sertifikat-pelaksanaan-pkl-' . $siswa->nis . '.pdf');
+    }
+
+    public function adminPrintPelaksanaanValues(Siswa $siswa)
+    {
+        $data = $this->buildSertifikatPelaksanaanDataForSiswa($siswa, true);
+
+        if (!$data) {
+            return redirect()->route('sertifikat.admin.index')
+                ->with('error', 'Siswa belum memiliki data tempat PKL.');
+        }
+
+        if (empty($data['sertifikatSidang']) || $data['sertifikatSidang']->nilai_akhir === null) {
+            return redirect()->route('sertifikat.admin.index')
+                ->with('error', 'Nilai akhir siswa belum difinalisasi sehingga belum dapat dicetak.');
+        }
+
+        $pdf = Pdf::loadView('sertifikat.pelaksanaan_nilai_only_pdf', $data)
+            ->setPaper('A4', 'landscape');
+
+        return $pdf->stream('nilai-sertifikat-pkl-' . $siswa->nis . '.pdf', [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     // ===== Admin & pembimbing sekolah (monitoring): data sertifikat =====

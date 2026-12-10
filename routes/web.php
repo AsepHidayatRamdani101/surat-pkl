@@ -108,6 +108,7 @@ Route::middleware(['auth', 'can:panitia'])->group(function () {
     Route::get('/sertifikat/admin/{siswa}/pelaksanaan/data/edit', [SertifikatController::class, 'adminEditDataPelaksanaan'])->name('sertifikat.admin.pelaksanaan.data.edit');
     Route::put('/sertifikat/admin/{siswa}/pelaksanaan/data', [SertifikatController::class, 'adminUpdateDataPelaksanaan'])->name('sertifikat.admin.pelaksanaan.data.update');
     Route::get('/sertifikat/admin/{siswa}/pelaksanaan/download', [SertifikatController::class, 'adminDownloadPelaksanaan'])->name('sertifikat.admin.pelaksanaan.download');
+    Route::get('/sertifikat/admin/{siswa}/pelaksanaan/nilai-saja', [SertifikatController::class, 'adminPrintPelaksanaanValues'])->name('sertifikat.admin.pelaksanaan.nilai-saja');
 });
 Route::post('/dashboard/pembimbing/bimbingan/{id}/update-nilai', [DashboardController::class, 'updateNilaiTugasPembimbing'])->middleware(['auth'])->name('dashboard.pembimbing.update-nilai');
 Route::post('/dashboard/pembimbing/bimbingan/{id}/update-evaluasi', [DashboardController::class, 'updateEvaluasiSiswaPembimbing'])->middleware(['auth'])->name('dashboard.pembimbing.update-evaluasi');
@@ -120,6 +121,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/sidang/laporan/admin/{laporan}', [SidangController::class, 'laporanAdminDestroy'])->name('sidang.laporan.admin.destroy');
     Route::get('/bimbingan', [BimbinganController::class, 'index'])->name('bimbingan.index');
     Route::get('/bimbingan/riwayat', [BimbinganController::class, 'history'])->name('bimbingan.history');
+    Route::get('/bimbingan/dokumen/{jenis}/form', [BimbinganController::class, 'documentForm'])->name('bimbingan.dokumen.form');
     Route::get('/bimbingan/dokumen/{jenis}', [BimbinganController::class, 'downloadDocument'])->name('bimbingan.dokumen');
     Route::post('/bimbingan/slot', [BimbinganController::class, 'storeSlot'])->name('bimbingan.slot.store');
     Route::put('/bimbingan/slot/{slot}', [BimbinganController::class, 'updateSlot'])->name('bimbingan.slot.update');
@@ -181,6 +183,7 @@ Route::middleware('auth')->group(function () {
      Route::get('/sidang/bimbingan', fn () => redirect()->route('bimbingan.index'))->name('sidang.bimbingan');
     Route::get('/sidang/jadwal/data', [JadwalSidangController::class, 'data'])->name('sidang.jadwal.data');
     Route::get('/sidang/jadwal/availability', [JadwalSidangController::class, 'availability'])->name('sidang.jadwal.availability');
+    Route::get('/sidang/jadwal/dokumen/{jenis}/form', [JadwalSidangController::class, 'documentForm'])->name('sidang.jadwal.dokumen.form');
     Route::get('/sidang/jadwal/dokumen/{jenis}', [JadwalSidangController::class, 'downloadDocument'])->name('sidang.jadwal.dokumen');
     Route::post('/sidang/jadwal', [JadwalSidangController::class, 'store'])->name('sidang.jadwal.store');
     Route::post('/sidang/jadwal/sidang', [JadwalSidangController::class, 'storeSidang'])->name('sidang.jadwal.sidang.store');
@@ -443,6 +446,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
     Route::get('/monitoring/data', [MonitoringController::class, 'data'])->name('monitoring.data');
+    Route::get('/monitoring/pengembalian-dokumen', [MonitoringController::class, 'documentReturns'])->name('monitoring.document-returns');
+    Route::put('/monitoring/pengembalian-dokumen/{tempatPkl}', [MonitoringController::class, 'updateDocumentReturn'])->name('monitoring.document-returns.update');
     Route::get('/monitoring/lihatdata/{id}', [MonitoringController::class, 'lihatdata'])->name('monitoring.lihatdata');
     Route::get('/monitoring/export-excel', [MonitoringController::class, 'exportExcel'])->name('monitoring.exportExcel');
     Route::get('/monitoring/download-excel', [MonitoringController::class, 'downloadExport'])->name('monitoring.downloadExcel');

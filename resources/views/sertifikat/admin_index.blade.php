@@ -90,6 +90,11 @@
                                                         class="btn btn-xs btn-success">
                                                         <i class="fas fa-download mr-1"></i> PDF
                                                     </a>
+                                                    <a href="{{ route('sertifikat.admin.pelaksanaan.nilai-saja', $siswa->id) }}"
+                                                        class="btn btn-xs btn-outline-dark" target="_blank"
+                                                        title="Cetak nilai dan predikat saja tanpa background">
+                                                        <i class="fas fa-print mr-1"></i> Nilai Saja
+                                                    </a>
                                                 @else
                                                     <span class="badge badge-secondary">Belum ada tempat PKL</span>
                                                 @endif

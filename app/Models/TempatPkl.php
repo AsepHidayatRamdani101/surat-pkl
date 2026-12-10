@@ -38,4 +38,9 @@ class TempatPkl extends Model
     {
         return $this->belongsTo(Pembimbing_perusahaan::class, 'pembimbing_perusahaan_id');
     }
+
+    public function documentReturnChecklist()
+    {
+        return $this->hasOne(DocumentReturnChecklist::class);
+    }
 }

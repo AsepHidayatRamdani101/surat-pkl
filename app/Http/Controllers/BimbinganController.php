@@ -6,6 +6,7 @@ use App\Models\BimbinganBooking;
 use App\Models\BimbinganLog;
 use App\Models\BimbinganSlot;
 use App\Models\Pembimbing;
+use App\Models\Sekolah;
 use App\Models\Siswa;
 use App\Services\BimbinganService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -123,17 +124,48 @@ class BimbinganController extends Controller
         }))->unique('siswa_id')->values();
         $judul = [
             'berita-acara' => 'Berita Acara Bimbingan PKL',
-            'hadir-pembimbing' => 'Daftar Hadir Pembimbing PKL',
-            'hadir-siswa' => 'Daftar Hadir Siswa Bimbingan PKL',
+            'hadir-pembimbing' => 'Daftar Pembimbing PKL',
+            'hadir-siswa' => 'Daftar Peserta Bimbingan PKL',
         ][$jenis];
         $tempat = $data['tempat'];
+        $sekolah = Sekolah::latest('id')->first();
 
         $pdf = Pdf::loadView('bimbingan.dokumen_pdf', compact(
-            'jenis', 'judul', 'tanggal', 'pembimbing', 'slots', 'bookings', 'tempat'
+            'jenis', 'judul', 'tanggal', 'pembimbing', 'slots', 'bookings', 'tempat', 'sekolah'
         ))->setPaper('A4', $jenis === 'berita-acara' ? 'portrait' : 'landscape');
 
         $namaGuru = trim(preg_replace('/[^a-z0-9]+/i', '-', strtolower($pembimbing->nama_pembimbing)), '-');
         return $pdf->download($jenis . '-bimbingan-' . $tanggal->format('Y-m-d') . '-' . $namaGuru . '.pdf');
+    }
+
+    public function documentForm(string $jenis)
+    {
+        abort_unless(auth()->user()->role === 'panitia', 403);
+        abort_unless(in_array($jenis, ['berita-acara', 'hadir-pembimbing', 'hadir-siswa'], true), 404);
+
+        $dokumen = [
+            'berita-acara' => [
+                'judul' => 'Berita Acara Bimbingan',
+                'deskripsi' => 'Berita acara pelaksanaan bimbingan PKL berdasarkan tanggal dan guru pembimbing.',
+                'ikon' => 'fas fa-file-signature',
+            ],
+            'hadir-siswa' => [
+                'judul' => 'Daftar Peserta Bimbingan',
+                'deskripsi' => 'Daftar peserta bimbingan beserta jadwal dan kolom tanda tangan.',
+                'ikon' => 'fas fa-users',
+            ],
+            'hadir-pembimbing' => [
+                'judul' => 'Daftar Pembimbing',
+                'deskripsi' => 'Daftar pembimbing beserta NIP, jabatan, dan kolom tanda tangan.',
+                'ikon' => 'fas fa-user-tie',
+            ],
+        ][$jenis];
+
+        return view('bimbingan.dokumen_form', [
+            'jenis' => $jenis,
+            'dokumen' => $dokumen,
+            'pembimbingList' => Pembimbing::orderBy('nama_pembimbing')->get(['id', 'nama_pembimbing']),
+        ]);
     }
 
     public function storeSlot(Request $request)

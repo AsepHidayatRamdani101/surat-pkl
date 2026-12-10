@@ -74,7 +74,7 @@
                                     <th style="width: 8%;" class="text-center">Bobot</th>
                                     <th>Rubrik</th>
                                     <th style="width: 12%;">Nilai (0-100)</th>
-                                    <th style="width: 20%;">Catatan</th>
+                                    <th style="width: 25%;">Catatan</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -107,8 +107,17 @@
                                                 step="0.01">
                                         </td>
                                         <td>
-                                            <input type="text" class="form-control form-control-sm catatan-input"
+                                            <select class="form-control form-control-sm catatan-input"
                                                 data-kriteria="{{ $kriteria->id }}">
+                                                <option value="">-- Pilih catatan --</option>
+                                                <option value="Sangat baik, menguasai materi dan menjawab dengan meyakinkan.">Sangat baik — menguasai materi</option>
+                                                <option value="Baik, penyampaian jelas dan jawaban sesuai.">Baik — jelas dan sesuai</option>
+                                                <option value="Cukup baik, tetapi masih perlu sedikit peningkatan.">Cukup — perlu sedikit peningkatan</option>
+                                                <option value="Pemahaman materi masih perlu ditingkatkan.">Perlu meningkatkan pemahaman</option>
+                                                <option value="Penyampaian dan ketepatan jawaban perlu diperbaiki.">Perlu memperbaiki penyampaian</option>
+                                                <option value="Perlu bimbingan dan perbaikan lebih lanjut.">Perlu bimbingan lebih lanjut</option>
+                                                <option value="Tidak ada catatan.">Tidak ada catatan</option>
+                                            </select>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -277,11 +286,24 @@
                       ])
                  );
 
-                 $('.nilai-input, .catatan-input').val('');
-                Object.entries(row.nilai || {}).forEach(([kriteriaId, item]) => {
-                    $(`.nilai-input[data-kriteria="${kriteriaId}"]`).val(item.nilai);
-                    $(`.catatan-input[data-kriteria="${kriteriaId}"]`).val(item.catatan ?? '');
-                });
+                 $('.nilai-input').val('');
+                 $('.catatan-input').each(function() {
+                     $(this).find('option[data-custom="1"]').remove();
+                     $(this).val('');
+                 });
+                 Object.entries(row.nilai || {}).forEach(([kriteriaId, item]) => {
+                     $(`.nilai-input[data-kriteria="${kriteriaId}"]`).val(item.nilai);
+                     const catatanSelect = $(`.catatan-input[data-kriteria="${kriteriaId}"]`);
+                     const catatan = item.catatan ?? '';
+                     if (catatan && !catatanSelect.find('option').filter(function() { return this.value === catatan; }).length) {
+                         catatanSelect.append($('<option>', {
+                             value: catatan,
+                             text: catatan,
+                             'data-custom': '1',
+                         }));
+                     }
+                     catatanSelect.val(catatan);
+                 });
                 hitungPreview();
                 $('#modalNilai').modal('show');
             });

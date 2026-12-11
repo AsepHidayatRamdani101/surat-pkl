@@ -130,7 +130,7 @@
                     <div class="form-group"><label>Tempat <span class="text-danger">*</span></label><input type="text" class="form-control" id="dokumenBimbinganTempat" value="SMKN 8 Garut" maxlength="150" required></div>
                     <div class="form-group mb-0"><label>Jenis Dokumen</label><select class="form-control" id="dokumenBimbinganJenis"><option value="berita-acara">Berita Acara Bimbingan</option><option value="hadir-pembimbing">Daftar Hadir Pembimbing</option><option value="hadir-siswa">Daftar Hadir Siswa</option></select></div>
                 </div>
-                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button><button class="btn btn-success"><i class="fas fa-download mr-1"></i>Download PDF</button></div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button><button type="submit" name="output" value="print" class="btn btn-outline-primary"><i class="fas fa-print mr-1"></i>Print Langsung</button><button type="submit" name="output" value="download" class="btn btn-success"><i class="fas fa-download mr-1"></i>Download PDF</button></div>
             </form>
         </div>
     </div>
@@ -204,11 +204,15 @@
                 const tanggal = $('#dokumenBimbinganTanggal').val();
                 const guru = $('#dokumenBimbinganGuru').val();
                 const tempat = $('#dokumenBimbinganTempat').val();
+                const output = e.originalEvent?.submitter?.value || 'download';
                 if (!jenis || !tanggal || !guru || !tempat) return;
-                window.location.href = @json(url('/bimbingan/dokumen')) + '/' + encodeURIComponent(jenis)
+                const url = @json(url('/bimbingan/dokumen')) + '/' + encodeURIComponent(jenis)
                     + '?tanggal=' + encodeURIComponent(tanggal)
                     + '&pembimbing_id=' + encodeURIComponent(guru)
-                    + '&tempat=' + encodeURIComponent(tempat);
+                    + '&tempat=' + encodeURIComponent(tempat)
+                    + '&output=' + encodeURIComponent(output);
+                if (output === 'print') window.open(url, '_blank');
+                else window.location.href = url;
             });
         });
     </script>

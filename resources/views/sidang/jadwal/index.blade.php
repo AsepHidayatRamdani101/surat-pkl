@@ -155,7 +155,8 @@
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-success"><i class="fas fa-download mr-1"></i> Download PDF</button>
+                                <button type="submit" name="output" value="print" class="btn btn-outline-primary"><i class="fas fa-print mr-1"></i> Print Langsung</button>
+                                <button type="submit" name="output" value="download" class="btn btn-success"><i class="fas fa-download mr-1"></i> Download PDF</button>
                             </div>
                         </div>
                     </form>
@@ -1098,11 +1099,14 @@
                 const jenis = $('#dokumenJenis').val();
                 const tanggal = $('#dokumenTanggal').val();
                 const ruangan = $('#dokumenRuangan').val();
+                const output = e.originalEvent?.submitter?.value || 'download';
                 if (!jenis || !tanggal || !ruangan) return;
                 const url = @json(url('/sidang/jadwal/dokumen')) + '/' + encodeURIComponent(jenis)
                     + '?tanggal=' + encodeURIComponent(tanggal)
-                    + '&ruangan_sidang_id=' + encodeURIComponent(ruangan);
-                window.location.href = url;
+                    + '&ruangan_sidang_id=' + encodeURIComponent(ruangan)
+                    + '&output=' + encodeURIComponent(output);
+                if (output === 'print') window.open(url, '_blank');
+                else window.location.href = url;
             });
 
             $('#tanggal, #jam_mulai, #ruangan_sidang_id, #pembimbing_id').on('input change', refreshFormAvailability);

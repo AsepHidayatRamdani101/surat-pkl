@@ -135,7 +135,11 @@ class BimbinganController extends Controller
         ))->setPaper('A4', 'portrait');
 
         $namaGuru = trim(preg_replace('/[^a-z0-9]+/i', '-', strtolower($pembimbing->nama_pembimbing)), '-');
-        return $pdf->download($jenis . '-bimbingan-' . $tanggal->format('Y-m-d') . '-' . $namaGuru . '.pdf');
+        $filename = $jenis . '-bimbingan-' . $tanggal->format('Y-m-d') . '-' . $namaGuru . '.pdf';
+
+        return $request->input('output') === 'print'
+            ? $pdf->stream($filename)
+            : $pdf->download($filename);
     }
 
     public function documentForm(string $jenis)

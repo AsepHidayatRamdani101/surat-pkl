@@ -192,7 +192,11 @@ class JadwalSidangController extends Controller
         ))->setPaper('A4', 'portrait');
 
         $namaRuangan = preg_replace('/[^a-z0-9]+/i', '-', strtolower($ruangan->nama_ruangan));
-        return $pdf->download($jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . '.pdf');
+        $filename = $jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . '.pdf';
+
+        return $request->input('output') === 'print'
+            ? $pdf->stream($filename)
+            : $pdf->download($filename);
     }
 
     public function documentForm(string $jenis)

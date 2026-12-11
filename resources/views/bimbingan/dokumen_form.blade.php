@@ -44,7 +44,10 @@
                         </div>
                         <div class="card-footer bg-white d-flex justify-content-between">
                             <a href="{{ route('bimbingan.index') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-1"></i>Kembali</a>
-                            <button class="btn btn-success"><i class="fas fa-file-pdf mr-1"></i>Download PDF</button>
+                            <div>
+                                <button type="submit" name="output" value="print" formtarget="_blank" class="btn btn-outline-primary mr-1"><i class="fas fa-print mr-1"></i>Print Langsung</button>
+                                <button type="submit" name="output" value="download" class="btn btn-success"><i class="fas fa-file-pdf mr-1"></i>Download PDF</button>
+                            </div>
                         </div>
                     </form>
                 </div>

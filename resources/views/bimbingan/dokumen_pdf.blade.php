@@ -5,7 +5,7 @@
     <title>{{ $judul }}</title>
     <style>
         @page { margin: 14mm 15mm; }
-        body { font-family: 'Times New Roman', Times, serif; font-size: 11px; color: #111; }
+        body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #111; }
         .header { text-align: center; border-bottom: 3px double #111; padding-bottom: 8px; margin-bottom: 16px; }
         .header h2, .header h3 { margin: 2px 0; }
         .header h2 { font-size: 16px; } .header h3 { font-size: 14px; }
@@ -21,12 +21,12 @@
         .signature-section { margin-top: 24px; page-break-inside: avoid; }
         .signatures { table-layout: fixed; }
         .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
-        .signature-pre, .signature-role { font-size: 10.5px; line-height: 1.25; text-align: center; }
+        .signature-pre, .signature-role { font-size: 11pt; line-height: 1.25; text-align: center; }
         .signature-pre { height: 17px; }
         .signature-role { height: 18px; }
-        .signature-space { height: 52px; } .small { font-size: 9px; }
-        .signature-name { display: block; margin: 0; padding: 0; font-size: 10px; font-weight: bold; line-height: 1.15; text-decoration: underline; overflow-wrap: break-word; }
-        .signature-nip { margin: 0; padding: 0; font-size: 9px; line-height: 1.15; white-space: nowrap; }
+        .signature-space { height: 52px; } .small { font-size: 10pt; }
+        .signature-name { display: block; margin: 0; padding: 0; font-size: 11pt; font-weight: bold; line-height: 1.15; text-decoration: underline; overflow-wrap: break-word; }
+        .signature-nip { margin: 0; padding: 0; font-size: 10pt; line-height: 1.15; white-space: nowrap; }
     </style>
 </head>
 <body>

@@ -29,6 +29,9 @@
         .signature-space { height: 34px; }
         .signature-name { display: block; margin: 0; padding: 0; font-size: 11pt; font-weight: bold; line-height: 1.15; text-decoration: underline; overflow-wrap: break-word; }
         .signature-nip { margin: 0; padding: 0; font-size: 10pt; line-height: 1.15; white-space: nowrap; }
+        .additional-signatures { margin-top: 10px; page-break-inside: avoid; }
+        .additional-signatures-title { margin-bottom: 4px; font-size: 10pt; font-weight: bold; text-align: center; }
+        .additional-signatures .signature-space { height: 30px; }
         .small { font-size: 10pt; }
     </style>
 </head>
@@ -146,7 +149,7 @@
                 </td>
                 <td>
                     <div class="signature-pre">&nbsp;</div>
-                    <div class="signature-role">Penguji Sidang PKL</div>
+                    <div class="signature-role">Penguji Sidang PKL{{ $penguji->count() > 1 ? ' 1' : '' }}</div>
                     <div class="signature-space"></div>
                     <span class="signature-name">{{ $penguji->first()?->nama_pembimbing ? $formatNamaDokumen($penguji->first()->nama_pembimbing) : '........................................' }}</span>
                     <div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div>
@@ -160,6 +163,31 @@
                 </td>
             </tr>
         </table>
+
+        @if ($penguji->count() > 1)
+            <div class="additional-signatures">
+                <div class="additional-signatures-title">Tanda Tangan Penguji Sidang Lainnya</div>
+                <table class="signatures">
+                    @foreach ($penguji->skip(1)->values()->chunk(3) as $kelompokPenguji)
+                        <tr>
+                            @foreach ($kelompokPenguji as $itemPenguji)
+                                @php($nomorPenguji = 2 + ($loop->parent->index * 3) + $loop->index)
+                                <td>
+                                    <div class="signature-pre">&nbsp;</div>
+                                    <div class="signature-role">Penguji Sidang PKL {{ $nomorPenguji }}</div>
+                                    <div class="signature-space"></div>
+                                    <span class="signature-name">{{ $formatNamaDokumen($itemPenguji->nama_pembimbing) }}</span>
+                                    <div class="signature-nip">NIP. {{ $itemPenguji->nip_pembimbing ?: '........................................' }}</div>
+                                </td>
+                            @endforeach
+                            @for ($kolomKosong = $kelompokPenguji->count(); $kolomKosong < 3; $kolomKosong++)
+                                <td></td>
+                            @endfor
+                        </tr>
+                    @endforeach
+                </table>
+            </div>
+        @endif
     </div>
 </body>
 </html>

@@ -31,6 +31,9 @@
         .attendance-signatures { width: 78%; margin: 10px auto 0; }
         .attendance-signatures .signature-role { min-height: 30px; font-size: 11pt; line-height: 1.2; }
         .attendance-signatures .signature-space { height: 34px; }
+        .attendance-signature-slot { font-size: 9pt; vertical-align: middle !important; white-space: nowrap; }
+        .attendance-signature-slot.odd { text-align: left; }
+        .attendance-signature-slot.even { text-align: center; }
         .signature-name, .signature-nip, .signature-action-line { display: block; margin: 0; padding: 0; line-height: 1.15; }
         .signature-name { font-size: 11pt; font-weight: bold; text-decoration: underline; overflow-wrap: break-word; }
         .signature-nip { font-size: 10pt; white-space: nowrap; }
@@ -126,11 +129,11 @@
                         <td>{{ $formatNamaDokumen($item->nama_pembimbing) }}</td>
                         <td class="center">{{ $item->nip_pembimbing ?: '-' }}</td>
                         <td class="center">{{ $item->jabatan_pembimbing ?: 'Penguji Sidang' }}</td>
-                        <td></td>
+                        <td class="attendance-signature-slot {{ $loop->iteration % 2 === 1 ? 'odd' : 'even' }}">{{ $loop->iteration }}. ____________________</td>
                     </tr>
                 @endforeach
                 @for ($i = $penguji->count(); $i < 5; $i++)
-                    <tr><td class="center signature-cell">{{ $i + 1 }}</td><td></td><td></td><td></td><td></td></tr>
+                    <tr><td class="center signature-cell">{{ $i + 1 }}</td><td></td><td></td><td></td><td class="attendance-signature-slot {{ (($i + 1) % 2 === 1) ? 'odd' : 'even' }}">{{ $i + 1 }}. ____________________</td></tr>
                 @endfor
             </tbody>
         </table>
@@ -145,7 +148,7 @@
                         <td class="center">{{ $item->siswa?->nis ?? '-' }}</td>
                         <td>{{ $formatNamaDokumen($item->siswa?->nama_siswa) }}</td>
                         <td class="center">{{ $item->siswa?->kelas?->nama_kelas ?? '-' }}</td>
-                        <td></td>
+                        <td class="attendance-signature-slot {{ $loop->odd ? 'odd' : 'even' }}">{{ $loop->iteration }}. ____________________</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -179,12 +182,21 @@
             @if (in_array($jenis, ['hadir-penguji', 'hadir-siswa'], true))
                 <table class="signatures attendance-signatures two-columns">
                     <tr>
-                        <td>
-                            <div class="signature-role">Mengetahui,<br>Kepala SMK Negeri 8 Garut</div>
-                            <div class="signature-space"></div>
-                            <div class="signature-name">{{ $sekolah?->nama_kepala_sekolah ? $formatNamaDokumen($sekolah->nama_kepala_sekolah) : '........................................' }}</div>
-                            <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
-                        </td>
+                        @if ($jenis === 'hadir-penguji')
+                            <td>
+                                <div class="signature-role">Kepala SMK Negeri 8 Garut</div>
+                                <div class="signature-space"></div>
+                                <div class="signature-name">{{ $sekolah?->nama_kepala_sekolah ? $formatNamaDokumen($sekolah->nama_kepala_sekolah) : '........................................' }}</div>
+                                <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
+                            </td>
+                        @else
+                            <td>
+                                <div class="signature-role">Penguji Sidang PKL</div>
+                                <div class="signature-space"></div>
+                                <div class="signature-name">{{ $penguji->first()?->nama_pembimbing ? $formatNamaDokumen($penguji->first()->nama_pembimbing) : '........................................' }}</div>
+                                <div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div>
+                            </td>
+                        @endif
                         <td>
                             <div class="signature-role">Ketua Panitia Sidang PKL</div>
                             <div class="signature-space"></div>

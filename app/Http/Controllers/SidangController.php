@@ -527,7 +527,14 @@ class SidangController extends Controller
     {
         $data = $this->buildSertifikatData($siswaId, true);
 
-        $pdf = Pdf::loadView('sidang.sertifikat.pdf', $data)->setPaper('A4', 'landscape');
+        // Dompdf tidak selalu dapat memproses asset eksternal/HTML yang sama seperti
+        // browser. Semua asset sudah di-embed oleh buildSertifikatData(); batasi opsi
+        // remote agar sertifikat tetap dapat diunduh di server produksi.
+        $pdf = Pdf::setOption([
+            'isRemoteEnabled' => false,
+            'isHtml5ParserEnabled' => true,
+            'defaultFont' => 'DejaVu Sans',
+        ])->loadView('sidang.sertifikat.pdf', $data)->setPaper('A4', 'landscape');
 
         return $pdf->download('sertifikat-sidang-' . $data['siswa']->nis . '.pdf');
     }
@@ -535,13 +542,26 @@ class SidangController extends Controller
     private function buildSertifikatData($siswaId, bool $embedAssets = false): array
     {
         $user = auth()->user();
+        $sertifikat = null;
 
         if ($user->role === 'siswa') {
             $siswa = $this->currentSiswa();
         } else {
             abort_unless(in_array($user->role, ['panitia', 'pembimbing'], true), 403);
             abort_if(!$siswaId, 404);
-            $siswa = Siswa::findOrFail($siswaId);
+            // Tautan lama memakai ID siswa, sedangkan beberapa halaman admin
+            // memakai ID record sertifikat. Dukung keduanya agar tidak gagal
+            // ketika sertifikat dibuka dari hasil generate.
+            $siswa = Siswa::find($siswaId);
+            $sertifikat = $siswa
+                ? SertifikatSidang::where('siswa_id', $siswa->id)->first()
+                : null;
+
+            if (!$sertifikat) {
+                $sertifikat = SertifikatSidang::with('siswa')->findOrFail($siswaId);
+                $siswa = $sertifikat->siswa;
+                abort_if(!$siswa, 404);
+            }
 
             if ($user->role === 'pembimbing') {
                 abort_unless(
@@ -552,8 +572,8 @@ class SidangController extends Controller
             }
         }
 
-        $siswa->load('kelas.jurusan');
-        $sertifikat = SertifikatSidang::where('siswa_id', $siswa->id)->firstOrFail();
+        $siswa->loadMissing('kelas.jurusan');
+        $sertifikat ??= SertifikatSidang::where('siswa_id', $siswa->id)->firstOrFail();
         if ($sertifikat->nilai_akhir !== null) {
             // Selaraskan sertifikat lama dengan aturan predikat terbaru saat dibuka/diunduh.
             $sertifikat->predikat = $this->assessmentCalculator()
@@ -611,6 +631,15 @@ class SidangController extends Controller
                 'src' => $embedAssets ? $font->dataUri() : $font->url(),
             ])->filter(fn ($font) => !empty($font['src']))->values(),
             'designLayout' => $sertifikatSetting->layout(),
+            // Variabel ini dipakai bersama oleh partial desain sertifikat. Sediakan
+            // nilai eksplisit agar mode strict/error handler produksi tidak mengubah
+            // variabel yang belum didefinisikan menjadi HTTP 500.
+            'certificateType' => 'sidang',
+            'perusahaan' => null,
+            'alamatPerusahaanLengkap' => null,
+            'namaPemilik' => null,
+            'nipPemilik' => null,
+            'tempatPkl' => null,
             'assessmentRows' => $aspeksSertifikat->map(fn ($aspek) => ['aspek' => $aspek->nama_aspek, 'nilai' => $nilaiSertifikat->get($aspek->id)?->nilai, 'predikat' => $nilaiSertifikat->get($aspek->id)?->predikat]),
         ];
     }

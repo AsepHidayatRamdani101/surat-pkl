@@ -285,6 +285,16 @@
                                             value="30" min="10" max="240" required>
                                     </div>
                                 </div>
+                                <div class="form-group">
+                                    <label for="gen_pembimbing">Pembimbing</label>
+                                    <select class="form-control" name="pembimbing_id" id="gen_pembimbing">
+                                        <option value="">Semua Pembimbing</option>
+                                        @foreach ($pembimbingList as $item)
+                                            <option value="{{ $item->id }}">{{ $item->nama_pembimbing }}</option>
+                                        @endforeach
+                                    </select>
+                                    <small class="form-text text-muted">Pilih pembimbing untuk generate jadwal hanya bagi siswa bimbingannya.</small>
+                                </div>
                                 <div class="row">
                                     <div class="col-md-6 form-group">
                                         <label>Jam Mulai Harian <span class="text-danger">*</span></label>
@@ -1212,6 +1222,7 @@
                         jam_selesai: $('#gen_jam_selesai').val(),
                         durasi_menit: $('#gen_durasi').val(),
                         jeda_menit: $('#gen_jeda').val(),
+                        pembimbing_id: $('#gen_pembimbing').val(),
                         ruangan_ids: ruanganIds,
                         lewati_akhir_pekan: $('#gen_lewati_weekend').is(':checked') ? 1 : 0,
                         timpa_jadwal: $('#gen_timpa').is(':checked') ? 1 : 0,

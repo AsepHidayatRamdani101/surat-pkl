@@ -14,7 +14,7 @@
         body {
             margin: 0;
             padding: 0;
-            font-family: {{ $fontFamily ?? 'Georgia, "Times New Roman", serif' }};
+            font-family: {{ $fontFamily ?? 'DejaVu Sans, sans-serif' }};
             color: #1f2937;
             background: #fffdf7;
             @if(!empty($backgroundFrontDataUri ?? $backgroundDataUri)) background-image: url('{{ $backgroundFrontDataUri ?? $backgroundDataUri }}'); background-size: cover; background-position: center; @endif
@@ -295,7 +295,7 @@
         <div class="header">
             <p class="instansi">Pemerintah Daerah Provinsi Jawa Barat &mdash; Dinas Pendidikan</p>
             <p class="sekolah">SMK NEGERI 8 GARUT</p>
-            <p class="alamat">Sidang Praktik Kerja Lapangan Tahun {{ $tanggalCetak->format('Y') }}</p>
+            <p class="alamat">Sidang Praktik Kerja Lapangan Tahun {{ optional($tanggalCetak)->format('Y') ?? now()->format('Y') }}</p>
         </div>
 
         <div class="title-block">
@@ -306,11 +306,11 @@
 
         <div class="body-block">
             <p class="diberikan">diberikan kepada</p>
-            <div class="nama-siswa">{{ strtoupper($siswa->nama_siswa) }}</div>
+            <div class="nama-siswa">{{ strtoupper((string) $siswa->nama_siswa) }}</div>
             <p class="identitas">
-                NIS: {{ $siswa->nis }} &nbsp;|&nbsp;
-                Kelas: {{ $siswa->kelas->nama_kelas ?? '-' }} &nbsp;|&nbsp;
-                Jurusan: {{ $siswa->kelas->jurusan->nama_jurusan ?? '-' }}
+                NIS: {{ $siswa->nis ?: '-' }} &nbsp;|&nbsp;
+                Kelas: {{ $siswa->kelas?->nama_kelas ?? '-' }} &nbsp;|&nbsp;
+                Jurusan: {{ $siswa->kelas?->jurusan?->nama_jurusan ?? '-' }}
             </p>
             <p class="pernyataan">
                 yang telah menyelesaikan <strong>Sidang Praktik Kerja Lapangan (PKL)</strong>
@@ -322,8 +322,8 @@
                 <tr>
                     <td class="nilai-besar">
                         <span class="label">Nilai Akhir</span>
-                        <span class="angka">{{ rtrim(rtrim(number_format($sertifikat->nilai_akhir, 2), '0'), '.') }}</span>
-                        <span class="predikat">{{ $sertifikat->predikat }}</span>
+                        <span class="angka">{{ $sertifikat->nilai_akhir !== null ? rtrim(rtrim(number_format((float) $sertifikat->nilai_akhir, 2), '0'), '.') : '-' }}</span>
+                        <span class="predikat">{{ $sertifikat->predikat ?: '-' }}</span>
                     </td>
                     <td class="rincian-cell">
                         <table class="rincian">

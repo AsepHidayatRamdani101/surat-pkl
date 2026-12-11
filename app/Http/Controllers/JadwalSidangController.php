@@ -857,6 +857,7 @@ class JadwalSidangController extends Controller
             'ruangan_ids.*' => 'nullable|exists:ruangan_sidangs,id',
             'lewati_akhir_pekan' => 'nullable|boolean',
             'timpa_jadwal' => 'nullable|boolean',
+            'pembimbing_id' => ['nullable', 'integer', 'exists:pembimbings,id'],
             'progress_token' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
         ]);
 
@@ -900,6 +901,7 @@ class JadwalSidangController extends Controller
             if (!empty($data['timpa_jadwal'])) {
                 JadwalSidang::where('jenis', $jenis)
                     ->where(fn ($q) => $q->where('pkl_period_id', $period->id)->orWhereNull('pkl_period_id'))
+                    ->when($data['pembimbing_id'] ?? null, fn ($query, $pembimbingId) => $query->where('pembimbing_id', $pembimbingId))
                     ->delete();
             }
 
@@ -912,6 +914,13 @@ class JadwalSidangController extends Controller
                 ->orderBy('kelas_id')
                 ->orderBy('nama_siswa')
                 ->get();
+
+            if (!empty($data['pembimbing_id'])) {
+                $pembimbingId = (int) $data['pembimbing_id'];
+                $siswaList = $siswaList->filter(
+                    fn ($siswa) => (int) $this->pembimbingUntukSiswa($siswa) === $pembimbingId
+                )->values();
+            }
 
             if ($jenis === 'sidang') {
                 $kesiapan = $this->sidangEligibility($siswaList, $period);

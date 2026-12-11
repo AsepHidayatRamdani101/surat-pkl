@@ -10,7 +10,7 @@
         .header h2, .header h3 { margin: 2px 0; }
         .header h2 { font-size: 16px; }
         .header h3 { font-size: 14px; }
-        .title { text-align: center; font-size: 12pt; font-weight: bold; text-decoration: underline; margin: 8px 0 7px; }
+        .title { text-align: center; font-size: 12pt; font-weight: bold; margin: 8px 0 7px; }
         .meta { width: 100%; border-collapse: collapse; margin-bottom: 7px; }
         .meta td { padding: 1.5px 2px; vertical-align: top; }
         .meta .label { width: 115px; font-weight: bold; }
@@ -28,6 +28,7 @@
         .berita-signatures .signature-action { width: 30%; text-align: center; vertical-align: bottom; }
         .attendance-signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
         .attendance-signatures.two-columns td { width: 50%; }
+        .attendance-signatures { width: 78%; margin: 10px auto 0; }
         .attendance-signatures .signature-role { min-height: 30px; font-size: 11pt; line-height: 1.2; }
         .attendance-signatures .signature-space { height: 34px; }
         .signature-name, .signature-nip, .signature-action-line { display: block; margin: 0; padding: 0; line-height: 1.15; }

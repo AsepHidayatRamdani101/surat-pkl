@@ -9,7 +9,7 @@
         .header { text-align: center; border-bottom: 3px double #111; padding-bottom: 8px; margin-bottom: 16px; }
         .header h2, .header h3 { margin: 2px 0; }
         .header h2 { font-size: 16px; } .header h3 { font-size: 14px; }
-        .title { text-align: center; font-size: 12pt; font-weight: bold; text-decoration: underline; margin: 8px 0 7px; }
+        .title { text-align: center; font-size: 12pt; font-weight: bold; margin: 8px 0 7px; }
         .meta, .signatures { width: 100%; border-collapse: collapse; }
         .meta { margin-bottom: 7px; } .meta td { padding: 1.5px 2px; vertical-align: top; }
         .meta .label { width: 125px; font-weight: bold; }

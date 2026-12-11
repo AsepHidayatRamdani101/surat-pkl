@@ -22,12 +22,17 @@
         .statement { line-height: 1.4; text-align: justify; margin: 6px 0; }
         .signature-section { margin-top: 10px; page-break-inside: avoid; page-break-before: avoid; }
         .signatures { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .signatures td { vertical-align: middle; padding: 2px 4px; }
-        .signature-label { width: 34%; font-size: 11pt; line-height: 1.2; }
-        .signature-colon { width: 3%; text-align: center; font-size: 11pt; }
-        .signature-box { width: 63%; height: 43px; text-align: center; vertical-align: bottom !important; }
-        .signature-name { display: block; margin: 0; padding: 0; font-size: 11pt; font-weight: bold; line-height: 1.15; text-decoration: underline; overflow-wrap: break-word; }
-        .signature-nip { margin: 0; padding: 0; font-size: 10pt; line-height: 1.15; white-space: nowrap; }
+        .berita-signatures td { vertical-align: middle; padding: 3px 5px; }
+        .berita-signatures .signature-position { width: 31%; font-size: 11pt; line-height: 1.2; }
+        .berita-signatures .signature-person { width: 39%; vertical-align: bottom; }
+        .berita-signatures .signature-action { width: 30%; text-align: center; vertical-align: bottom; }
+        .attendance-signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
+        .attendance-signatures .signature-role { min-height: 30px; font-size: 11pt; line-height: 1.2; }
+        .attendance-signatures .signature-space { height: 34px; }
+        .signature-name, .signature-nip, .signature-action-line { display: block; margin: 0; padding: 0; line-height: 1.15; }
+        .signature-name { font-size: 11pt; font-weight: bold; text-decoration: underline; overflow-wrap: break-word; }
+        .signature-nip { font-size: 10pt; text-decoration: underline; white-space: nowrap; }
+        .signature-action-line { font-size: 11pt; text-decoration: underline; }
         .additional-signatures { margin-top: 4px; page-break-inside: avoid; }
         .additional-signatures-title { margin: 3px 0 1px; font-size: 10pt; font-weight: bold; }
         .small { font-size: 10pt; }
@@ -136,37 +141,59 @@
     @endif
 
     <div class="signature-section">
-        <table class="signatures">
-            <tr>
-                <td class="signature-label">Mengetahui, Kepala SMK Negeri 8 Garut</td>
-                <td class="signature-colon">:</td>
-                <td class="signature-box"><div class="signature-name">{{ $sekolah?->nama_kepala_sekolah ? $formatNamaDokumen($sekolah->nama_kepala_sekolah) : '........................................' }}</div><div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div></td>
-            </tr>
-            <tr>
-                <td class="signature-label">Penguji Sidang PKL{{ $penguji->count() > 1 ? ' 1' : '' }}</td>
-                <td class="signature-colon">:</td>
-                <td class="signature-box"><div class="signature-name">{{ $penguji->first()?->nama_pembimbing ? $formatNamaDokumen($penguji->first()->nama_pembimbing) : '........................................' }}</div><div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div></td>
-            </tr>
-            <tr>
-                <td class="signature-label">Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}<br>Panitia Sidang PKL</td>
-                <td class="signature-colon">:</td>
-                <td class="signature-box"><div class="signature-name">........................................</div><div class="signature-nip">NIP. ........................................</div></td>
-            </tr>
-        </table>
-
-        @if ($penguji->count() > 1)
-            <div class="additional-signatures">
-                <div class="additional-signatures-title">Penguji Sidang PKL lainnya:</div>
-                <table class="signatures">
-                    @foreach ($penguji->skip(1) as $itemPenguji)
+        @if ($jenis === 'berita-acara')
+            <table class="signatures berita-signatures">
+                <thead>
+                    <tr><th class="signature-position">Jabatan</th><th class="signature-person">Nama dan NIP</th><th class="signature-action">Tanda Tangan</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="signature-position">1. Kepala SMK Negeri 8 Garut</td>
+                        <td class="signature-person"><div class="signature-name">{{ $sekolah?->nama_kepala_sekolah ? $formatNamaDokumen($sekolah->nama_kepala_sekolah) : '........................................' }}</div><div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div></td>
+                        <td class="signature-action"><span class="signature-action-line">........................................</span></td>
+                    </tr>
+                    @foreach ($penguji as $itemPenguji)
                         <tr>
-                            <td class="signature-label">Penguji Sidang PKL {{ $loop->iteration + 1 }}</td>
-                            <td class="signature-colon">:</td>
-                            <td class="signature-box"><div class="signature-name">{{ $formatNamaDokumen($itemPenguji->nama_pembimbing) }}</div><div class="signature-nip">NIP. {{ $itemPenguji->nip_pembimbing ?: '........................................' }}</div></td>
+                            <td class="signature-position">{{ $loop->iteration + 1 }}. Penguji Sidang PKL</td>
+                            <td class="signature-person"><div class="signature-name">{{ $formatNamaDokumen($itemPenguji->nama_pembimbing) }}</div><div class="signature-nip">NIP. {{ $itemPenguji->nip_pembimbing ?: '........................................' }}</div></td>
+                            <td class="signature-action"><span class="signature-action-line">........................................</span></td>
                         </tr>
                     @endforeach
-                </table>
-            </div>
+                    <tr>
+                        <td class="signature-position">{{ $penguji->count() + 2 }}. Panitia Sidang PKL</td>
+                        <td class="signature-person"><div class="signature-name">........................................</div><div class="signature-nip">NIP. ........................................</div></td>
+                        <td class="signature-action"><span class="signature-action-line">........................................</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        @else
+            @php
+                $penandaTanganHadir = $penguji->values()->push(null);
+            @endphp
+            <table class="signatures attendance-signatures">
+                @foreach ($penandaTanganHadir->chunk(3) as $kelompokPenandaTangan)
+                    <tr>
+                        @foreach ($kelompokPenandaTangan as $itemPenandaTangan)
+                            <td>
+                                @if ($itemPenandaTangan)
+                                    <div class="signature-role">Penguji Sidang PKL{{ $loop->parent->first && $loop->parent->count === 1 ? '' : ' ' . ($loop->parent->index * 3 + $loop->index + 1) }}</div>
+                                    <div class="signature-space"></div>
+                                    <div class="signature-name">{{ $formatNamaDokumen($itemPenandaTangan->nama_pembimbing) }}</div>
+                                    <div class="signature-nip">NIP. {{ $itemPenandaTangan->nip_pembimbing ?: '........................................' }}</div>
+                                @else
+                                    <div class="signature-role">Panitia Sidang PKL</div>
+                                    <div class="signature-space"></div>
+                                    <div class="signature-name">........................................</div>
+                                    <div class="signature-nip">NIP. ........................................</div>
+                                @endif
+                            </td>
+                        @endforeach
+                        @for ($kolomKosong = $kelompokPenandaTangan->count(); $kolomKosong < 3; $kolomKosong++)
+                            <td></td>
+                        @endfor
+                    </tr>
+                @endforeach
+            </table>
         @endif
     </div>
 </body>

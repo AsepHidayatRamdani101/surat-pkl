@@ -132,7 +132,7 @@ class BimbinganController extends Controller
 
         $pdf = Pdf::loadView('bimbingan.dokumen_pdf', compact(
             'jenis', 'judul', 'tanggal', 'pembimbing', 'slots', 'bookings', 'tempat', 'sekolah'
-        ))->setPaper('A4', $jenis === 'berita-acara' ? 'portrait' : 'landscape');
+        ))->setPaper('A4', 'portrait');
 
         $namaGuru = trim(preg_replace('/[^a-z0-9]+/i', '-', strtolower($pembimbing->nama_pembimbing)), '-');
         return $pdf->download($jenis . '-bimbingan-' . $tanggal->format('Y-m-d') . '-' . $namaGuru . '.pdf');

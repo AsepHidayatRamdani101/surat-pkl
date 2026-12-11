@@ -20,11 +20,16 @@
         .center { text-align: center; }
         .signature-cell { height: 31px; }
         .statement { line-height: 1.65; text-align: justify; margin: 12px 0; }
-        .signatures { width: 100%; border-collapse: collapse; margin-top: 25px; page-break-inside: avoid; }
-        .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 5px; }
-        .signature-space { height: 58px; }
-        .signature-name { display: inline-block; min-width: 150px; font-weight: bold; text-decoration: underline; }
-        .signature-nip { margin-top: 2px; font-size: 9.5px; }
+        .signature-section { margin-top: 24px; page-break-inside: avoid; }
+        .signature-meta { width: 100%; margin-bottom: 4px; font-size: 10.5px; }
+        .signature-meta td { border: 0; padding: 0 8px; }
+        .signature-meta .date { text-align: right; }
+        .signatures { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
+        .signature-role { height: 28px; font-size: 10.5px; line-height: 1.25; }
+        .signature-space { height: 52px; }
+        .signature-name { display: block; min-height: 26px; font-size: 10px; font-weight: bold; line-height: 1.25; text-decoration: underline; overflow-wrap: break-word; }
+        .signature-nip { margin-top: 2px; font-size: 9px; white-space: nowrap; }
         .small { font-size: 9px; }
     </style>
 </head>
@@ -102,27 +107,32 @@
         </table>
     @endif
 
-    <table class="signatures">
-        <tr>
-            <td>
-                Mengetahui,<br>Kepala SMK Negeri 8 Garut
-                <div class="signature-space"></div>
-                <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
-                <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
-            </td>
-            <td>
-                Penguji Sidang PKL
-                <div class="signature-space"></div>
-                <span class="signature-name">{{ $penguji->first()?->nama_pembimbing ?? '........................................' }}</span>
-                <div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div>
-            </td>
-            <td>
-                Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}<br>Panitia Sidang PKL
-                <div class="signature-space"></div>
-                <span class="signature-name">........................................</span>
-                <div class="signature-nip">NIP. ........................................</div>
-            </td>
-        </tr>
-    </table>
+    <div class="signature-section">
+        <table class="signature-meta">
+            <tr><td>Mengetahui,</td><td class="date">Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}</td></tr>
+        </table>
+        <table class="signatures">
+            <tr>
+                <td>
+                    <div class="signature-role">Kepala SMK Negeri 8 Garut</div>
+                    <div class="signature-space"></div>
+                    <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
+                    <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
+                </td>
+                <td>
+                    <div class="signature-role">Penguji Sidang PKL</div>
+                    <div class="signature-space"></div>
+                    <span class="signature-name">{{ $penguji->first()?->nama_pembimbing ?? '........................................' }}</span>
+                    <div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div>
+                </td>
+                <td>
+                    <div class="signature-role">Panitia Sidang PKL</div>
+                    <div class="signature-space"></div>
+                    <span class="signature-name">........................................</span>
+                    <div class="signature-nip">NIP. ........................................</div>
+                </td>
+            </tr>
+        </table>
+    </div>
 </body>
 </html>

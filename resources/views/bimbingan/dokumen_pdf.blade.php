@@ -18,11 +18,16 @@
         table.data th { background: #e9eef5; text-align: center; }
         .center { text-align: center; } .signature-cell { height: 31px; }
         .statement { line-height: 1.65; text-align: justify; margin: 12px 0; }
-        .signatures { margin-top: 25px; page-break-inside: avoid; }
-        .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 5px; }
-        .signature-space { height: 58px; } .small { font-size: 9px; }
-        .signature-name { display: inline-block; min-width: 150px; font-weight: bold; text-decoration: underline; }
-        .signature-nip { margin-top: 2px; font-size: 9.5px; }
+        .signature-section { margin-top: 24px; page-break-inside: avoid; }
+        .signature-meta { width: 100%; margin-bottom: 4px; font-size: 10.5px; }
+        .signature-meta td { border: 0; padding: 0 8px; }
+        .signature-meta .date { text-align: right; }
+        .signatures { table-layout: fixed; }
+        .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
+        .signature-role { height: 28px; font-size: 10.5px; line-height: 1.25; }
+        .signature-space { height: 52px; } .small { font-size: 9px; }
+        .signature-name { display: block; min-height: 26px; font-size: 10px; font-weight: bold; line-height: 1.25; text-decoration: underline; overflow-wrap: break-word; }
+        .signature-nip { margin-top: 2px; font-size: 9px; white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -77,25 +82,28 @@
         </table>
     @endif
 
-    <table class="signatures"><tr>
-        <td>
-            Mengetahui,<br>Kepala SMK Negeri 8 Garut
-            <div class="signature-space"></div>
-            <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
-            <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
-        </td>
-        <td>
-            Guru Pembimbing PKL
-            <div class="signature-space"></div>
-            <span class="signature-name">{{ $pembimbing->nama_pembimbing }}</span>
-            <div class="signature-nip">NIP. {{ $pembimbing->nip_pembimbing ?: '........................................' }}</div>
-        </td>
-        <td>
-            Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}<br>Panitia PKL
-            <div class="signature-space"></div>
-            <span class="signature-name">........................................</span>
-            <div class="signature-nip">NIP. ........................................</div>
-        </td>
-    </tr></table>
+    <div class="signature-section">
+        <table class="signature-meta"><tr><td>Mengetahui,</td><td class="date">Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}</td></tr></table>
+        <table class="signatures"><tr>
+            <td>
+                <div class="signature-role">Kepala SMK Negeri 8 Garut</div>
+                <div class="signature-space"></div>
+                <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
+                <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
+            </td>
+            <td>
+                <div class="signature-role">Guru Pembimbing PKL</div>
+                <div class="signature-space"></div>
+                <span class="signature-name">{{ $pembimbing->nama_pembimbing }}</span>
+                <div class="signature-nip">NIP. {{ $pembimbing->nip_pembimbing ?: '........................................' }}</div>
+            </td>
+            <td>
+                <div class="signature-role">Panitia PKL</div>
+                <div class="signature-space"></div>
+                <span class="signature-name">........................................</span>
+                <div class="signature-nip">NIP. ........................................</div>
+            </td>
+        </tr></table>
+    </div>
 </body>
 </html>

@@ -189,7 +189,7 @@ class JadwalSidangController extends Controller
 
         $pdf = Pdf::loadView('sidang.jadwal.dokumen_pdf', compact(
             'jenis', 'judul', 'tanggal', 'ruangan', 'jadwal', 'penguji', 'sekolah'
-        ))->setPaper('A4', $jenis === 'berita-acara' ? 'portrait' : 'landscape');
+        ))->setPaper('A4', 'portrait');
 
         $namaRuangan = preg_replace('/[^a-z0-9]+/i', '-', strtolower($ruangan->nama_ruangan));
         return $pdf->download($jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . '.pdf');

@@ -60,7 +60,7 @@
                     <h4 style="margin: 0; line-height: 1.2;">PEMERINTAH DAERAH PROVINSI JAWA BARAT <br>
                         DINAS PENDIDIKAN <br>
                         CABANG DINAS PENDIDIKAN WILAYAH XI</h4>
-                    <h2 style="margin-top: -2px; margin-bottom: -2px;"><strong>SMK NEGERI 8 GARUT</strong></h3>
+                    <h2 style="margin-top: -2px; margin-bottom: -2px;"><strong>SMK NEGERI 8 GARUT</strong></h2>
                         <p style="margin-top: 0px; margin-bottom: 0;font-size: 12pt;">JL. RAYA LIMBANGAN-SELAWI KM
                             12
                             GARUT </p>
@@ -69,6 +69,9 @@
                         </p>
                 </div>
             </td>
+            @if (!empty($kopCenterWithPage))
+                <td style="width: 110px; vertical-align: top;"></td>
+            @endif
         </tr>
     </table>
 </div>

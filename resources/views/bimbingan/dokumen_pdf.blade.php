@@ -19,20 +19,20 @@
         .center { text-align: center; } .signature-cell { height: 31px; }
         .statement { line-height: 1.65; text-align: justify; margin: 12px 0; }
         .signature-section { margin-top: 24px; page-break-inside: avoid; }
-        .signature-meta { width: 100%; margin-bottom: 4px; font-size: 10.5px; }
-        .signature-meta td { border: 0; padding: 0 8px; }
-        .signature-meta .date { text-align: right; }
         .signatures { table-layout: fixed; }
         .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
-        .signature-role { height: 28px; font-size: 10.5px; line-height: 1.25; }
+        .signature-pre, .signature-role { font-size: 10.5px; line-height: 1.25; text-align: center; }
+        .signature-pre { height: 17px; }
+        .signature-role { height: 18px; }
         .signature-space { height: 52px; } .small { font-size: 9px; }
-        .signature-name { display: block; min-height: 26px; font-size: 10px; font-weight: bold; line-height: 1.25; text-decoration: underline; overflow-wrap: break-word; }
-        .signature-nip { margin-top: 2px; font-size: 9px; white-space: nowrap; }
+        .signature-name { display: block; margin: 0; padding: 0; font-size: 10px; font-weight: bold; line-height: 1.15; text-decoration: underline; overflow-wrap: break-word; }
+        .signature-nip { margin: 0; padding: 0; font-size: 9px; line-height: 1.15; white-space: nowrap; }
     </style>
 </head>
 <body>
     @include('partials.kop_surat_default', [
         'kopLogo' => public_path('LogoJabar.png'),
+        'kopCenterWithPage' => true,
         'kopOuterStyle' => 'margin-top: 0;',
         'kopLogoWidth' => 82,
         'kopHrStyle' => 'margin-top: 8px; border: 1px solid #111827;',
@@ -83,21 +83,23 @@
     @endif
 
     <div class="signature-section">
-        <table class="signature-meta"><tr><td>Mengetahui,</td><td class="date">Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}</td></tr></table>
         <table class="signatures"><tr>
             <td>
+                <div class="signature-pre">Mengetahui,</div>
                 <div class="signature-role">Kepala SMK Negeri 8 Garut</div>
                 <div class="signature-space"></div>
                 <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
                 <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
             </td>
             <td>
+                <div class="signature-pre">&nbsp;</div>
                 <div class="signature-role">Guru Pembimbing PKL</div>
                 <div class="signature-space"></div>
                 <span class="signature-name">{{ $pembimbing->nama_pembimbing }}</span>
                 <div class="signature-nip">NIP. {{ $pembimbing->nip_pembimbing ?: '........................................' }}</div>
             </td>
             <td>
+                <div class="signature-pre">Garut, {{ $tanggal->locale('id')->translatedFormat('d F Y') }}</div>
                 <div class="signature-role">Panitia PKL</div>
                 <div class="signature-space"></div>
                 <span class="signature-name">........................................</span>

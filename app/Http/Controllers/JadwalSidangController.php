@@ -165,6 +165,7 @@ class JadwalSidangController extends Controller
         $data = $request->validate([
             'tanggal' => ['required', 'date'],
             'ruangan_sidang_id' => ['required', 'integer', 'exists:ruangan_sidangs,id'],
+            'pembimbing_id' => ['nullable', 'integer', 'exists:pembimbings,id'],
         ]);
 
         $tanggal = Carbon::parse($data['tanggal']);
@@ -173,6 +174,7 @@ class JadwalSidangController extends Controller
             ->where('jenis', 'sidang')
             ->whereDate('tanggal', $tanggal->toDateString())
             ->where('ruangan_sidang_id', $ruangan->id)
+            ->when(!empty($data['pembimbing_id']), fn ($query) => $query->where('pembimbing_id', $data['pembimbing_id']))
             ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'dibatalkan'))
             ->orderBy('jam_mulai')
             ->get();
@@ -192,14 +194,17 @@ class JadwalSidangController extends Controller
         ))->setPaper('A4', 'portrait');
 
         $namaRuangan = preg_replace('/[^a-z0-9]+/i', '-', strtolower($ruangan->nama_ruangan));
-        $filename = $jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . '.pdf';
+        $namaPembimbing = !empty($data['pembimbing_id'])
+            ? '-' . trim(preg_replace('/[^a-z0-9]+/i', '-', strtolower($jadwal->first()->pembimbing?->nama_pembimbing ?? 'pembimbing')), '-')
+            : '';
+        $filename = $jenis . '-' . $tanggal->format('Y-m-d') . '-' . trim($namaRuangan, '-') . $namaPembimbing . '.pdf';
 
         return $request->input('output') === 'print'
             ? $pdf->stream($filename)
             : $pdf->download($filename);
     }
 
-    public function documentForm(string $jenis)
+    public function documentForm(Request $request, string $jenis)
     {
         abort_unless(auth()->user()->role === 'panitia', 403);
         abort_unless(in_array($jenis, ['berita-acara', 'hadir-penguji', 'hadir-siswa'], true), 404);
@@ -222,10 +227,46 @@ class JadwalSidangController extends Controller
             ],
         ][$jenis];
 
+        $filters = $request->validate([
+            'tanggal_dari' => ['nullable', 'date'],
+            'tanggal_sampai' => ['nullable', 'date', 'after_or_equal:tanggal_dari'],
+            'ruangan_sidang_id' => ['nullable', 'integer', 'exists:ruangan_sidangs,id'],
+            'pembimbing_id' => ['nullable', 'integer', 'exists:pembimbings,id'],
+        ]);
+
+        $jadwalDokumen = JadwalSidang::with(['pembimbing:id,nama_pembimbing', 'ruangan:id,nama_ruangan,lokasi'])
+            ->where('jenis', 'sidang')
+            ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'dibatalkan'))
+            ->when($filters['tanggal_dari'] ?? null, fn ($query, $tanggal) => $query->whereDate('tanggal', '>=', $tanggal))
+            ->when($filters['tanggal_sampai'] ?? null, fn ($query, $tanggal) => $query->whereDate('tanggal', '<=', $tanggal))
+            ->when($filters['ruangan_sidang_id'] ?? null, fn ($query, $ruanganId) => $query->where('ruangan_sidang_id', $ruanganId))
+            ->when($filters['pembimbing_id'] ?? null, fn ($query, $pembimbingId) => $query->where('pembimbing_id', $pembimbingId))
+            ->orderBy('tanggal')
+            ->orderBy('ruangan_sidang_id')
+            ->orderBy('pembimbing_id')
+            ->get();
+
+        $dokumenRows = $jadwalDokumen->groupBy(fn ($item) => implode('|', [
+            $item->tanggal->format('Y-m-d'),
+            $item->ruangan_sidang_id,
+            $item->pembimbing_id,
+        ]))->map(function ($items) {
+            $first = $items->first();
+            return (object) [
+                'tanggal' => $first->tanggal,
+                'ruangan' => $first->ruangan,
+                'pembimbing' => $first->pembimbing,
+                'jumlah_peserta' => $items->count(),
+            ];
+        })->values();
+
         return view('sidang.jadwal.dokumen_form', [
             'jenis' => $jenis,
             'dokumen' => $dokumen,
             'ruangan' => RuanganSidang::orderBy('nama_ruangan')->get(),
+            'pembimbingList' => Pembimbing::orderBy('nama_pembimbing')->get(['id', 'nama_pembimbing']),
+            'dokumenRows' => $dokumenRows,
+            'filters' => $filters,
         ]);
     }
 

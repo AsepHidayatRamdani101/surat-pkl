@@ -118,14 +118,14 @@
         <p class="statement">Demikian berita acara ini dibuat dengan sebenarnya untuk dapat digunakan sebagaimana mestinya.</p>
     @elseif ($jenis === 'hadir-penguji')
         <table class="data">
-            <thead><tr><th style="width: 6%">No</th><th>Nama Penguji</th><th style="width: 24%">NIP</th><th style="width: 22%">Jabatan</th><th style="width: 20%">Tanda Tangan</th></tr></thead>
+            <thead><tr><th style="width: 6%">No</th><th>Nama Penguji</th><th style="width: 24%">NIP</th><th style="width: 22%; text-align: center;">Jabatan</th><th style="width: 20%">Tanda Tangan</th></tr></thead>
             <tbody>
                 @foreach ($penguji as $item)
                     <tr>
                         <td class="center signature-cell">{{ $loop->iteration }}</td>
                         <td>{{ $formatNamaDokumen($item->nama_pembimbing) }}</td>
                         <td class="center">{{ $item->nip_pembimbing ?: '-' }}</td>
-                        <td>{{ $item->jabatan_pembimbing ?: 'Penguji Sidang' }}</td>
+                        <td class="center">{{ $item->jabatan_pembimbing ?: 'Penguji Sidang' }}</td>
                         <td></td>
                     </tr>
                 @endforeach
@@ -176,7 +176,7 @@
                 </tbody>
             </table>
         @else
-            @if ($jenis === 'hadir-penguji')
+            @if (in_array($jenis, ['hadir-penguji', 'hadir-siswa'], true))
                 <table class="signatures attendance-signatures two-columns">
                     <tr>
                         <td>
@@ -192,34 +192,6 @@
                             <div class="signature-nip">NIP. {{ $nipKetuaPanitia }}</div>
                         </td>
                     </tr>
-                </table>
-            @else
-                @php
-                    $penandaTanganHadir = $penguji->values()->push(null);
-                @endphp
-                <table class="signatures attendance-signatures">
-                    @foreach ($penandaTanganHadir->chunk(3) as $kelompokPenandaTangan)
-                        <tr>
-                            @foreach ($kelompokPenandaTangan as $itemPenandaTangan)
-                                <td>
-                                    @if ($itemPenandaTangan)
-                                        <div class="signature-role">Penguji Sidang PKL{{ $loop->parent->first && $loop->parent->count === 1 ? '' : ' ' . ($loop->parent->index * 3 + $loop->index + 1) }}</div>
-                                        <div class="signature-space"></div>
-                                        <div class="signature-name">{{ $formatNamaDokumen($itemPenandaTangan->nama_pembimbing) }}</div>
-                                        <div class="signature-nip">NIP. {{ $itemPenandaTangan->nip_pembimbing ?: '........................................' }}</div>
-                                    @else
-                                        <div class="signature-role">Ketua Panitia Sidang PKL</div>
-                                        <div class="signature-space"></div>
-                                        <div class="signature-name">{{ $namaKetuaPanitia }}</div>
-                                        <div class="signature-nip">NIP. {{ $nipKetuaPanitia }}</div>
-                                    @endif
-                                </td>
-                            @endforeach
-                            @for ($kolomKosong = $kelompokPenandaTangan->count(); $kolomKosong < 3; $kolomKosong++)
-                                <td></td>
-                            @endfor
-                        </tr>
-                    @endforeach
                 </table>
             @endif
         @endif

@@ -183,8 +183,8 @@ class JadwalSidangController extends Controller
 
         $judul = [
             'berita-acara' => 'Berita Acara Sidang PKL',
-            'hadir-penguji' => 'Daftar Penguji Sidang PKL',
-            'hadir-siswa' => 'Daftar Peserta Sidang PKL',
+            'hadir-penguji' => 'Daftar Hadir Penguji Sidang',
+            'hadir-siswa' => 'Daftar Hadir Peserta Sidang',
         ][$jenis];
         $penguji = $jadwal->pluck('pembimbing')->filter()->unique('id')->values();
         $sekolah = Sekolah::latest('id')->first();

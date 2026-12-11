@@ -197,6 +197,13 @@ class SidangController extends Controller
             $disk->delete($oldPath);
         }
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Laporan PKL berhasil diupload.',
+            ]);
+        }
+
         return redirect()->route('sidang.laporan')->with('success', 'Laporan PKL berhasil diupload.');
     }
 
@@ -547,6 +554,12 @@ class SidangController extends Controller
 
         $siswa->load('kelas.jurusan');
         $sertifikat = SertifikatSidang::where('siswa_id', $siswa->id)->firstOrFail();
+        if ($sertifikat->nilai_akhir !== null) {
+            // Selaraskan sertifikat lama dengan aturan predikat terbaru saat dibuka/diunduh.
+            $sertifikat->predikat = $this->assessmentCalculator()
+                ->predicate((float) $sertifikat->nilai_akhir);
+        }
+        $sertifikat->generated_at ??= $sertifikat->created_at ?? now();
 
         $kriteria = KriteriaSidang::orderBy('urutan')->orderBy('id')->get();
         $nilai = NilaiSidang::where('siswa_id', $siswa->id)->get()->keyBy('kriteria_sidang_id');

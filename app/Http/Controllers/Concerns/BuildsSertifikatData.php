@@ -249,10 +249,11 @@ trait BuildsSertifikatData
         }
 
         return match (true) {
-            $nilai >= 90 => 'Sangat Baik (A)',
-            $nilai >= 80 => 'Baik (B)',
-            $nilai >= 70 => 'Cukup (C)',
-            default => 'Perlu Bimbingan (D)',
+            $nilai >= 86 => 'Baik Sekali (A)',
+            $nilai >= 70 => 'Baik (B)',
+            $nilai >= 60 => 'Cukup (C)',
+            $nilai >= 50 => 'Kurang (D)',
+            default => 'Kurang Sekali (E)',
         };
     }
 

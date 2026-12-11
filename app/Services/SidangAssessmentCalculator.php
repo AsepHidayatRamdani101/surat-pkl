@@ -63,10 +63,11 @@ class SidangAssessmentCalculator
     public function predicate(float $value): string
     {
         return match (true) {
-            $value >= 90 => 'Sangat Baik (A)',
-            $value >= 80 => 'Baik (B)',
-            $value >= 70 => 'Cukup (C)',
-            default => 'Perlu Bimbingan (D)',
+            $value >= 86 => 'Baik Sekali (A)',
+            $value >= 70 => 'Baik (B)',
+            $value >= 60 => 'Cukup (C)',
+            $value >= 50 => 'Kurang (D)',
+            default => 'Kurang Sekali (E)',
         };
     }
 }

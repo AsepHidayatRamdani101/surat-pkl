@@ -38,7 +38,7 @@ class PklFinalGradeServiceTest extends TestCase
         $this->assertSame('lengkap', $result['status']);
         $this->assertSame(85.0, $result['rata_rata_jurnal']);
         $this->assertNotNull($result['nilai_akhir']);
-        $this->assertSame('Baik (B)', $result['predikat']);
+        $this->assertSame('Baik Sekali (A)', $result['predikat']);
         $this->assertSame(
             round((85 * 0.6) + (88 * 0.4), 2),
             $result['nilai_akhir']
@@ -84,9 +84,10 @@ class PklFinalGradeServiceTest extends TestCase
 
     public function test_final_grade_uses_the_same_predicate_as_certificate(): void
     {
-        $this->assertSame('Sangat Baik (A)', $this->service()->predicate(90));
-        $this->assertSame('Baik (B)', $this->service()->predicate(80));
-        $this->assertSame('Cukup (C)', $this->service()->predicate(70));
-        $this->assertSame('Perlu Bimbingan (D)', $this->service()->predicate(69.99));
+        $this->assertSame('Baik Sekali (A)', $this->service()->predicate(86));
+        $this->assertSame('Baik (B)', $this->service()->predicate(85));
+        $this->assertSame('Cukup (C)', $this->service()->predicate(69));
+        $this->assertSame('Kurang (D)', $this->service()->predicate(59));
+        $this->assertSame('Kurang Sekali (E)', $this->service()->predicate(49));
     }
 }

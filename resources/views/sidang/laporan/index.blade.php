@@ -41,7 +41,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('sidang.laporan.store') }}" enctype="multipart/form-data">
+                        <form id="formUploadLaporan" method="POST" action="{{ route('sidang.laporan.store') }}" enctype="multipart/form-data">
                             @csrf
                             <div class="form-group">
                                 <label>Judul Laporan <span class="text-danger">*</span></label>
@@ -53,7 +53,7 @@
                             </div>
                             <div class="form-group">
                                 <label>Berkas Laporan (PDF / PPT) <span class="text-danger">*</span></label>
-                                <input type="file" class="form-control-file @error('file') is-invalid @enderror"
+                                <input type="file" id="fileLaporan" class="form-control-file @error('file') is-invalid @enderror"
                                     name="file" accept=".pdf,.ppt,.pptx" required>
                                 <small class="form-text text-muted">Format: PDF, PPT, atau PPTX. Maksimal 20 MB.</small>
                                 @error('file')
@@ -64,7 +64,16 @@
                                 <label>Keterangan</label>
                                 <textarea class="form-control" name="keterangan" rows="2">{{ old('keterangan', $laporan->keterangan ?? '') }}</textarea>
                             </div>
-                            <button type="submit" class="btn btn-primary">
+                            <div id="uploadProgressWrap" class="d-none mb-3">
+                                <div class="d-flex justify-content-between small text-muted mb-1">
+                                    <span id="uploadProgressLabel">Menyiapkan upload...</span>
+                                    <span id="uploadProgressPercent">0%</span>
+                                </div>
+                                <div class="progress" style="height: 18px;">
+                                    <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;">0%</div>
+                                </div>
+                            </div>
+                            <button type="submit" id="btnUploadLaporan" class="btn btn-primary">
                                 <i class="fas fa-upload mr-1"></i>
                                 {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}
                             </button>
@@ -82,4 +91,80 @@
 
 @section('js')
     @include('sweetalert::alert')
+    <script>
+        $(function () {
+            const form = document.getElementById('formUploadLaporan');
+            const fileInput = document.getElementById('fileLaporan');
+            const button = $('#btnUploadLaporan');
+            const progressWrap = $('#uploadProgressWrap');
+            const progressBar = $('#uploadProgressBar');
+            const progressLabel = $('#uploadProgressLabel');
+            const progressPercent = $('#uploadProgressPercent');
+            const maxBytes = 20 * 1024 * 1024;
+
+            function showError(message) {
+                Swal.fire({ icon: 'error', title: 'Upload gagal', text: message });
+            }
+
+            function validationMessage(xhr) {
+                const response = xhr.responseJSON || {};
+                if (response.errors) {
+                    return Object.values(response.errors).flat().join('\n');
+                }
+                return response.message || 'Berkas tidak dapat diupload. Silakan coba lagi.';
+            }
+
+            $('#formUploadLaporan').on('submit', function (event) {
+                event.preventDefault();
+
+                const file = fileInput.files[0];
+                if (!file) {
+                    showError('Silakan pilih berkas laporan terlebih dahulu.');
+                    return;
+                }
+                if (file.size > maxBytes) {
+                    showError('Ukuran berkas melebihi batas maksimal 20 MB.');
+                    return;
+                }
+
+                const xhr = new XMLHttpRequest();
+                const formData = new FormData(form);
+                progressWrap.removeClass('d-none');
+                progressBar.css('width', '0%').text('0%');
+                progressPercent.text('0%');
+                progressLabel.text('Mengupload berkas...');
+                button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Mengupload...');
+
+                xhr.open('POST', form.action, true);
+                xhr.setRequestHeader('Accept', 'application/json');
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.upload.addEventListener('progress', function (progressEvent) {
+                    if (!progressEvent.lengthComputable) return;
+                    const percent = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+                    progressBar.css('width', percent + '%').text(percent + '%');
+                    progressPercent.text(percent + '%');
+                    progressLabel.text(percent >= 100 ? 'Memproses berkas...' : 'Mengupload berkas...');
+                });
+                xhr.onload = function () {
+                    button.prop('disabled', false).html('<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}');
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        progressBar.removeClass('progress-bar-animated').addClass('bg-success').css('width', '100%').text('100%');
+                        progressPercent.text('100%');
+                        progressLabel.text('Upload selesai.');
+                        Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Laporan PKL berhasil diupload.', timer: 1800, showConfirmButton: false })
+                            .then(() => window.location.reload());
+                    } else {
+                        progressWrap.addClass('d-none');
+                        showError(validationMessage(xhr));
+                    }
+                };
+                xhr.onerror = function () {
+                    button.prop('disabled', false).html('<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}');
+                    progressWrap.addClass('d-none');
+                    showError('Koneksi terputus saat mengupload. Periksa jaringan dan coba kembali.');
+                };
+                xhr.send(formData);
+            });
+        });
+    </script>
 @endsection

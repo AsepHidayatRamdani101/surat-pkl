@@ -282,7 +282,10 @@
                         ...(row.sertifikat && isPanitia ? [
                             `<a class="btn btn-outline-success btn-sm" title="Lihat sertifikat"
                                 href="{{ url('sidang/sertifikat/cetak') }}/${row.id}" target="_blank">
-                                <i class="fas fa-certificate"></i></a>`
+                                <i class="fas fa-certificate"></i></a>`,
+                            `<a class="btn btn-success btn-sm" title="Download sertifikat"
+                                href="{{ url('sidang/sertifikat/download') }}/${row.id}">
+                                <i class="fas fa-download"></i></a>`
                         ] : []),
                     ])
                 }

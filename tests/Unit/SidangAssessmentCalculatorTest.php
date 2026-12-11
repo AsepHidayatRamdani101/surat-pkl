@@ -33,9 +33,10 @@ class SidangAssessmentCalculatorTest extends TestCase
     {
         $calculator = new SidangAssessmentCalculator();
 
-        $this->assertSame('Sangat Baik (A)', $calculator->predicate(90));
-        $this->assertSame('Baik (B)', $calculator->predicate(80));
-        $this->assertSame('Cukup (C)', $calculator->predicate(70));
-        $this->assertSame('Perlu Bimbingan (D)', $calculator->predicate(69.99));
+        $this->assertSame('Baik Sekali (A)', $calculator->predicate(86));
+        $this->assertSame('Baik (B)', $calculator->predicate(85));
+        $this->assertSame('Cukup (C)', $calculator->predicate(69));
+        $this->assertSame('Kurang (D)', $calculator->predicate(59));
+        $this->assertSame('Kurang Sekali (E)', $calculator->predicate(49));
     }
 }

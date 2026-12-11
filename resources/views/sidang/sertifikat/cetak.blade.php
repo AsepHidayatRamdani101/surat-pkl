@@ -417,7 +417,7 @@
                         @endif
                     </div>
                     <div class="ttd-block">
-                        <div>Garut, {{ $sertifikat->generated_at->locale('id')->translatedFormat('d F Y') }}</div>
+                        <div>Garut, {{ ($sertifikat->generated_at ?? now())->locale('id')->translatedFormat('d F Y') }}</div>
                         <div>Kepala SMK Negeri 8 Garut,</div>
                         @if ($ttdPath)
                             <img class="ttd-img" src="{{ asset($ttdPath) }}" alt="Tanda tangan">

@@ -20,6 +20,7 @@
                         <ul class="nav nav-treeview">
                             <li class="nav-item"><a href="{{ route('sertifikat.admin.index') }}" class="nav-link"><i class="far fa-circle nav-icon"></i><p>Cetak Sertifikat</p></a></li>
                             <li class="nav-item"><a href="{{ route('sertifikat.setting.edit') }}" class="nav-link"><i class="far fa-circle nav-icon"></i><p>Pengaturan Sertifikat</p></a></li>
+                            <li class="nav-item"><a href="{{ route('sertifikat.setting.sidang.edit') }}" class="nav-link"><i class="far fa-circle nav-icon"></i><p>Layout Sertifikat Sidang</p></a></li>
                         </ul>
                     </li>
                 @endif

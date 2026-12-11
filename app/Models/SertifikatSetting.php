@@ -175,8 +175,8 @@ class SertifikatSetting extends Model
     public function layout(): array
     {
         $saved = $this->design_layout ?: [];
-        $pimpinan = $saved['pimpinan'] ?? ['x' => 16, 'y' => 82];
-        $kepalaSekolah = $saved['kepala_sekolah'] ?? ['x' => 62, 'y' => 82];
+        $pimpinan = array_replace(['x' => 16, 'y' => 82], is_array($saved['pimpinan'] ?? null) ? $saved['pimpinan'] : []);
+        $kepalaSekolah = array_replace(['x' => 62, 'y' => 82], is_array($saved['kepala_sekolah'] ?? null) ? $saved['kepala_sekolah'] : []);
         $identitas = array_replace(
             ['x' => 0, 'y' => 51, 'size' => 15, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
             $saved['nis'] ?? [],
@@ -191,6 +191,9 @@ class SertifikatSetting extends Model
             'perusahaan' => ['x' => 30, 'y' => 61, 'size' => 17, 'font' => $this->font_family, 'weight' => 600, 'italic' => false, 'color' => '#1f2937'],
             'pkl_period' => ['x' => 25, 'y' => 63, 'size' => 13, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
             'alamat_perusahaan' => ['x' => 0, 'y' => 66, 'size' => 12, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
+            'sidang_intro' => ['x' => 0, 'y' => 55, 'size' => 14, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
+            'sidang_title' => ['x' => 0, 'y' => 60, 'size' => 17, 'font' => $this->font_family, 'weight' => 700, 'italic' => false, 'color' => '#1f2937'],
+            'sidang_result' => ['x' => 0, 'y' => 65, 'size' => 12, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
             'tanggal_cetak' => ['x' => 0, 'y' => 70, 'size' => 12, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
             'pimpinan_title' => ['x' => $pimpinan['x'], 'y' => max(0, $pimpinan['y'] - 16), 'size' => 12, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
             'kepala_title' => ['x' => $kepalaSekolah['x'], 'y' => max(0, $kepalaSekolah['y'] - 16), 'size' => 12, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
@@ -200,8 +203,12 @@ class SertifikatSetting extends Model
             'pimpinan_nip' => ['x' => $pimpinan['x'], 'y' => min(96, $pimpinan['y'] + 3), 'size' => 11, 'font' => $this->font_family, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
         ];
 
-        $layout = array_replace_recursive($defaults, $saved);
-        unset($layout['nis'], $layout['jurusan'], $layout['_back'], $layout['_pembekalan'], $layout['_pembekalan_back']);
+        // Layout tersimpan berasal dari JSON editor dan bisa berasal dari versi
+        // lama/parsial. Abaikan nilai scalar pada elemen layout agar default
+        // lengkap tetap dipakai dan template tidak mengakses key x yang hilang.
+        $savedLayout = array_filter($saved, fn ($value) => is_array($value));
+        $layout = array_replace_recursive($defaults, $savedLayout);
+        unset($layout['nis'], $layout['jurusan'], $layout['_back'], $layout['_pembekalan'], $layout['_pembekalan_back'], $layout['_sidang'], $layout['_sidang_back']);
         $layout['nama']['x'] = 0;
         $layout['nomor_sertifikat']['x'] = 0;
         // Nomor sertifikat harus tetap terbaca di atas background sertifikat.
@@ -213,6 +220,15 @@ class SertifikatSetting extends Model
         $layout['kepala_nip']['x'] = $layout['kepala_sekolah']['x'];
 
         return $layout;
+    }
+
+    public function sidangLayout(): array
+    {
+        $saved = is_array($this->design_layout) && is_array($this->design_layout['_sidang'] ?? null)
+            ? $this->design_layout['_sidang']
+            : [];
+
+        return array_replace_recursive($this->layout(), array_filter($saved, fn ($value) => is_array($value)));
     }
 
     public function backLayout(): array
@@ -246,8 +262,21 @@ class SertifikatSetting extends Model
             $defaults['title']['size'] = (float) $saved['title_size'];
         }
 
-        $layout = array_replace_recursive($defaults, array_intersect_key($saved, $defaults));
+        $savedLayout = array_filter(
+            array_intersect_key($saved, $defaults),
+            fn ($value) => is_array($value)
+        );
+        $layout = array_replace_recursive($defaults, $savedLayout);
         return $layout;
+    }
+
+    public function sidangBackLayout(): array
+    {
+        $saved = is_array($this->design_layout) && is_array($this->design_layout['_sidang_back'] ?? null)
+            ? $this->design_layout['_sidang_back']
+            : [];
+
+        return array_replace_recursive($this->backLayout(), array_filter($saved, fn ($value) => is_array($value)));
     }
 
     public function pembekalanLayout(): array
@@ -269,7 +298,11 @@ class SertifikatSetting extends Model
             'kepala_nip' => ['x' => 66, 'y' => 89, 'size' => 11, 'font' => $font, 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
         ];
 
-        $layout = array_replace_recursive($defaults, array_intersect_key($saved, $defaults));
+        $savedLayout = array_filter(
+            array_intersect_key($saved, $defaults),
+            fn ($value) => is_array($value)
+        );
+        $layout = array_replace_recursive($defaults, $savedLayout);
         $layout['nomor_sertifikat']['color'] = '#ffffff';
         $layout['kepala_nip']['x'] = $layout['kepala_sekolah']['x'];
 
@@ -282,7 +315,11 @@ class SertifikatSetting extends Model
         $saved = is_array($saved) ? $saved : [];
         $defaults = $this->backLayout();
 
-        $layout = array_replace_recursive($defaults, array_intersect_key($saved, $defaults));
+        $savedLayout = array_filter(
+            array_intersect_key($saved, $defaults),
+            fn ($value) => is_array($value)
+        );
+        $layout = array_replace_recursive($defaults, $savedLayout);
         return $layout;
     }
 }

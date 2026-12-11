@@ -145,14 +145,24 @@
                     progressPercent.text(percent + '%');
                     progressLabel.text(percent >= 100 ? 'Memproses berkas...' : 'Mengupload berkas...');
                 });
-                xhr.onload = function () {
-                    button.prop('disabled', false).html('<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}');
-                    if (xhr.status >= 200 && xhr.status < 300) {
-                        progressBar.removeClass('progress-bar-animated').addClass('bg-success').css('width', '100%').text('100%');
-                        progressPercent.text('100%');
-                        progressLabel.text('Upload selesai.');
-                        Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Laporan PKL berhasil diupload.', timer: 1800, showConfirmButton: false })
-                            .then(() => window.location.reload());
+                 xhr.onload = function () {
+                     button.prop('disabled', false).html('<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}');
+                     if (xhr.status >= 200 && xhr.status < 300) {
+                         // Request sudah diterima dan disimpan server. Pastikan UI
+                         // menampilkan selesai meskipun event progress terakhir
+                         // belum sempat mencapai 100%.
+                         progressBar.removeClass('progress-bar-animated').addClass('bg-success').css('width', '100%').text('100%');
+                         progressPercent.text('100%');
+                         progressLabel.text('Upload berhasil. Memuat ulang halaman...');
+                         Swal.fire({
+                             icon: 'success',
+                             title: 'Upload Berhasil',
+                             text: 'Laporan PKL berhasil diupload.',
+                             timer: 1800,
+                             timerProgressBar: true,
+                             showConfirmButton: false,
+                             allowOutsideClick: false,
+                         }).then(() => window.location.reload());
                     } else {
                         progressWrap.addClass('d-none');
                         showError(validationMessage(xhr));

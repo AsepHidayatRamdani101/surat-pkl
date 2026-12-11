@@ -1,6 +1,7 @@
 @php
     $layout = $designLayout ?? [];
     $isPembekalan = ($certificateType ?? 'pelaksanaan') === 'pembekalan';
+    $isSidang = ($certificateType ?? 'pelaksanaan') === 'sidang';
     $canvasOffsetX = $layout['_canvas']['offset_x'] ?? -75;
     $companyName = isset($perusahaan) ? $perusahaan->nama_perusahaan : ($siswa->suratIzin?->perusahaan?->nama_perusahaan ?? '-');
     $companyAddress = $alamatPerusahaanLengkap
@@ -30,11 +31,15 @@
         : null;
     $centeredKeys = $isPembekalan
         ? ['nomor_sertifikat', 'nama', 'identitas', 'pembekalan_intro', 'pembekalan_title', 'pembekalan_result']
-        : ['nomor_sertifikat', 'nama', 'identitas', 'perusahaan', 'alamat_perusahaan', 'tanggal_cetak'];
-    $signatureColumnKeys = ['pimpinan', 'pimpinan_nip', 'kepala_sekolah', 'kepala_nip'];
+        : ($isSidang
+            ? ['nomor_sertifikat', 'nama', 'identitas', 'sidang_intro', 'sidang_title', 'sidang_result']
+        : ['nomor_sertifikat', 'nama', 'identitas', 'perusahaan', 'alamat_perusahaan', 'tanggal_cetak']);
+    $signatureColumnKeys = $isSidang
+        ? ['kepala_sekolah', 'kepala_nip']
+        : ['pimpinan', 'pimpinan_nip', 'kepala_sekolah', 'kepala_nip'];
     $nomorInduk = $siswa->nisn ?? $siswa->nis;
     $numberTemplate = $layout['nomor_sertifikat']['text']
-        ?? ($isPembekalan ? 'Nomor: SPB/{nis}/{tahun}' : 'Nomor: SPL/{nis}/{tahun}');
+        ?? ($isPembekalan ? 'Nomor: SPB/{nis}/{tahun}' : ($isSidang ? 'Nomor: SSD/{nis}/{tahun}' : 'Nomor: SPL/{nis}/{tahun}'));
     $certificateNumber = strtr($numberTemplate, [
         '{nis}' => $nomorInduk,
         '{nisn}' => $siswa->nisn ?? $siswa->nis,
@@ -47,6 +52,17 @@
         'pembekalan_intro' => 'atas partisipasi dan keberhasilannya dalam mengikuti kegiatan',
         'pembekalan_title' => 'PEMBEKALAN PRAKTIK KERJA LAPANGAN (PKL)',
         'pembekalan_result' => 'yang diselenggarakan oleh SMK Negeri 8 Garut',
+        'tanggal_cetak' => 'Garut, ' . $tanggalCetak->translatedFormat('d F Y'),
+        'kepala_title' => 'Kepala SMK Negeri 8 Garut',
+        'kepala_sekolah' => $kepalaSekolah ?? 'Kepala Sekolah',
+        'kepala_nip' => $formatNip($nipKepalaSekolah ?? null),
+    ] : ($isSidang ? [
+        'nomor_sertifikat' => $certificateNumber,
+        'nama' => mb_strtoupper($siswa->nama_siswa, 'UTF-8'),
+        'identitas' => $nomorInduk . ' | ' . ($siswa->kelas?->jurusan?->nama_jurusan ?? '-'),
+        'sidang_intro' => 'telah mengikuti dan menyelesaikan',
+        'sidang_title' => 'SIDANG PRAKTIK KERJA LAPANGAN (PKL)',
+        'sidang_result' => 'dengan hasil penilaian sesuai aspek sidang dan dinyatakan LULUS',
         'tanggal_cetak' => 'Garut, ' . $tanggalCetak->translatedFormat('d F Y'),
         'kepala_title' => 'Kepala SMK Negeri 8 Garut',
         'kepala_sekolah' => $kepalaSekolah ?? 'Kepala Sekolah',
@@ -68,7 +84,7 @@
         'pimpinan_nip' => $formatNip($nipPemilik ?? null),
         'kepala_sekolah' => $kepalaSekolah ?? 'Kepala Sekolah',
         'kepala_nip' => $formatNip($nipKepalaSekolah ?? null),
-    ];
+    ]);
 @endphp
 <style>
     @foreach(($customFontFaces ?? []) as $fontFace)
@@ -93,18 +109,29 @@
 @php
     $frontCertificateBackground = $isPembekalan
         ? ($backgroundFrontPembekalanDataUri ?? $backgroundFrontDataUri ?? null)
-        : ($backgroundFrontDataUri ?? null);
+        : ($isSidang
+            ? ($backgroundFrontPembekalanDataUri ?? $backgroundFrontDataUri ?? null)
+        : ($backgroundFrontDataUri ?? null));
 @endphp
 @if(!empty($frontCertificateBackground))
     <img class="certificate-background-image" src="{{ $frontCertificateBackground }}" alt="">
 @endif
 <div class="certificate-design-overlay">
-    @if($signatureSrc && isset($layout['kepala_sekolah']))
-        <img src="{{ $signatureSrc }}" alt="" style="position:absolute;left:{{ $layout['kepala_sekolah']['x'] }}%;top:{{ max(0, $layout['kepala_sekolah']['y'] - 10) }}%;width:95px;max-height:65px;object-fit:contain;">
+    @php
+        $signatureLayout = array_replace(
+            ['x' => 62, 'y' => 82],
+            is_array($layout['kepala_sekolah'] ?? null) ? $layout['kepala_sekolah'] : []
+        );
+    @endphp
+    @if($signatureSrc)
+        <img src="{{ $signatureSrc }}" alt="" style="position:absolute;left:{{ $signatureLayout['x'] }}%;top:{{ max(0, $signatureLayout['y'] - 10) }}%;width:95px;max-height:65px;object-fit:contain;">
     @endif
     @foreach($values as $key => $value)
         @php
-            $position = $layout[$key] ?? ['x'=>10,'y'=>10,'size'=>14];
+            $position = array_replace(
+                ['x' => 10, 'y' => 10, 'size' => 14, 'font' => $fontFamily ?? 'Georgia, serif', 'weight' => 400, 'italic' => false, 'color' => '#1f2937'],
+                is_array($layout[$key] ?? null) ? $layout[$key] : []
+            );
             $displayValue = !empty($position['text_custom']) ? ($position['text'] ?? '') : $value;
             if ($key === 'nomor_sertifikat') {
                 $displayValue = strtr($displayValue, ['{nis}' => $siswa->nis, '{nisn}' => $nomorInduk, '{tahun}' => $tanggalCetak->format('Y')]);

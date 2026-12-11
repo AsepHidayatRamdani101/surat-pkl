@@ -124,6 +124,7 @@ trait BuildsSertifikatData
             'totalTugas' => $totalTugas,
             'tugasSelesai' => $tugasSelesai,
             'avgNilai' => $avgNilai,
+            'totalNilaiSertifikat' => $avgNilai,
             'predikatNilai' => $this->predikatNilaiPembekalan($avgNilai),
             'sikap' => $sikapLabel,
             'namaPembimbing' => $namaPembimbing,
@@ -191,6 +192,7 @@ trait BuildsSertifikatData
             'tanggalSelesai' => $tanggalSelesai,
             'durasi' => $durasi,
             'sertifikatSidang' => $sertifikatSidang,
+            'totalNilaiSertifikat' => $sertifikatSidang?->nilai_akhir,
             'alamatPerusahaanLengkap' => app(WilayahIndonesiaService::class)
                 ->formatAlamatPerusahaan($perusahaan),
         ], $this->sertifikatSekolahData($embedAssets), $this->sertifikatDesignData($siswa));

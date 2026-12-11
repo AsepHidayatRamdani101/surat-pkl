@@ -604,7 +604,11 @@ class SidangController extends Controller
         $customFonts = SertifikatFont::whereIn('name', $sertifikatSetting->usedCustomFontNames())
             ->orderBy('id')->get()->unique('name')->values();
         $customFont = $customFonts->firstWhere('name', $sertifikatSetting->font_family);
-        $frontAsset = $embedAssets ? $sertifikatSetting->backgroundFrontDataUri() : $sertifikatSetting->backgroundFrontUrl();
+        // Sertifikat Sidang memakai background depan yang sama dengan Pembekalan,
+        // tetapi isi dan rincian penilaiannya tetap khusus Sidang.
+        $frontAsset = $embedAssets
+            ? $sertifikatSetting->backgroundFrontPembekalanDataUri()
+            : $sertifikatSetting->backgroundFrontPembekalanUrl();
         $backAsset = $embedAssets ? $sertifikatSetting->backgroundBackDataUri() : $sertifikatSetting->backgroundBackUrl();
         $aspeksSertifikat = SertifikatAspek::where('jurusan_id', $siswa->kelas?->jurusan_id)->orderBy('urutan')->orderBy('id')->get();
         $nilaiSertifikat = SertifikatPenilaian::where('siswa_id', $siswa->id)->get()->keyBy('sertifikat_aspek_id');
@@ -623,6 +627,7 @@ class SidangController extends Controller
             'fontFamily' => $sertifikatSetting->font_family,
             'backgroundDataUri' => $frontAsset,
             'backgroundFrontDataUri' => $frontAsset,
+            'backgroundFrontPembekalanDataUri' => $frontAsset,
             'backgroundBackDataUri' => $backAsset,
             'customFontDataUri' => null,
             'customFontName' => $customFont?->name ?? $sertifikatSetting->custom_font_name,
@@ -630,17 +635,28 @@ class SidangController extends Controller
                 'name' => $font->name,
                 'src' => $embedAssets ? $font->dataUri() : $font->url(),
             ])->filter(fn ($font) => !empty($font['src']))->values(),
-            'designLayout' => $sertifikatSetting->layout(),
+            'designLayout' => $sertifikatSetting->sidangLayout(),
             // Variabel ini dipakai bersama oleh partial desain sertifikat. Sediakan
             // nilai eksplisit agar mode strict/error handler produksi tidak mengubah
             // variabel yang belum didefinisikan menjadi HTTP 500.
             'certificateType' => 'sidang',
+            'sertifikatSidang' => $sertifikat,
+            'totalNilaiSertifikat' => $sertifikat->nilai_akhir,
+            'backDesignLayout' => $sertifikatSetting->sidangBackLayout(),
             'perusahaan' => null,
             'alamatPerusahaanLengkap' => null,
             'namaPemilik' => null,
             'nipPemilik' => null,
             'tempatPkl' => null,
-            'assessmentRows' => $aspeksSertifikat->map(fn ($aspek) => ['aspek' => $aspek->nama_aspek, 'nilai' => $nilaiSertifikat->get($aspek->id)?->nilai, 'predikat' => $nilaiSertifikat->get($aspek->id)?->predikat]),
+            // Halaman penilaian belakang sertifikat Sidang harus mengikuti
+            // kriteria/aspek Sidang, bukan aspek sertifikat PKL biasa.
+            'assessmentRows' => $rincian->map(fn ($item) => [
+                'aspek' => $item['nama'],
+                'nilai' => $item['nilai'],
+                'predikat' => $item['nilai'] !== null
+                    ? $this->assessmentCalculator()->predicate((float) $item['nilai'])
+                    : null,
+            ]),
         ];
     }
 

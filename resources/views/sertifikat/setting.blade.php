@@ -8,7 +8,7 @@
 
 @section('content')
 @php
-    $frontBackgroundUri = $activeTemplate === 'pembekalan'
+    $frontBackgroundUri = in_array($activeTemplate, ['pembekalan', 'sidang'], true)
         ? $setting->backgroundFrontPembekalanPreviewUrl()
         : $setting->backgroundFrontPreviewUrl();
     $backBackgroundUrl = $setting->backgroundBackPreviewUrl();
@@ -74,6 +74,7 @@
                 <div class="btn-group btn-group-sm">
                     <a href="{{ route('sertifikat.setting.edit', ['template' => 'pelaksanaan']) }}" class="btn {{ $activeTemplate === 'pelaksanaan' ? 'btn-primary' : 'btn-outline-primary' }}">Pelaksanaan</a>
                     <a href="{{ route('sertifikat.setting.pembekalan.edit') }}" class="btn {{ $activeTemplate === 'pembekalan' ? 'btn-primary' : 'btn-outline-primary' }}">Pembekalan</a>
+                    <a href="{{ route('sertifikat.setting.sidang.edit') }}" class="btn {{ $activeTemplate === 'sidang' ? 'btn-primary' : 'btn-outline-primary' }}">Sidang</a>
                 </div>
             </div>
             <p class="help-text mb-3">Preview memakai data nyata {{ $sampleSiswa ? 'siswa '.$sampleSiswa->nama_siswa : '' }} agar dapat dibandingkan langsung dengan cetak. Klik elemen lalu geser pada kanvas.</p>

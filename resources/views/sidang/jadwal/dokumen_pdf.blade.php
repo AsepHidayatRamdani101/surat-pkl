@@ -27,12 +27,15 @@
         .berita-signatures .signature-person { width: 39%; vertical-align: bottom; }
         .berita-signatures .signature-action { width: 30%; text-align: center; vertical-align: bottom; }
         .attendance-signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
+        .attendance-signatures.two-columns td { width: 50%; }
         .attendance-signatures .signature-role { min-height: 30px; font-size: 11pt; line-height: 1.2; }
         .attendance-signatures .signature-space { height: 34px; }
         .signature-name, .signature-nip, .signature-action-line { display: block; margin: 0; padding: 0; line-height: 1.15; }
         .signature-name { font-size: 11pt; font-weight: bold; text-decoration: underline; overflow-wrap: break-word; }
-        .signature-nip { font-size: 10pt; text-decoration: underline; white-space: nowrap; }
+        .signature-nip { font-size: 10pt; white-space: nowrap; }
         .signature-action-line { font-size: 11pt; text-decoration: underline; }
+        .attendance-summary { margin: 7px 0 5px; line-height: 1.5; page-break-inside: avoid; }
+        .manual-line { display: inline-block; min-width: 90px; height: 16px; border-bottom: 1px solid #111; vertical-align: bottom; }
         .additional-signatures { margin-top: 4px; page-break-inside: avoid; }
         .additional-signatures-title { margin: 3px 0 1px; font-size: 10pt; font-weight: bold; }
         .small { font-size: 10pt; }
@@ -65,6 +68,8 @@
 
             return implode(' ', $kata) . ($gelar !== '' ? ', ' . $gelar : '');
         };
+        $namaKetuaPanitia = $formatNamaDokumen('Hadi Heryadi, S.E., M.Pd.');
+        $nipKetuaPanitia = '197909022009021002';
     @endphp
     @include('partials.kop_surat_default', [
         'kopLogo' => public_path('LogoJabar.png'),
@@ -90,7 +95,7 @@
             dengan peserta dan penguji sebagaimana tercantum di bawah ini.
         </p>
         <table class="data">
-            <thead><tr><th style="width: 5%">No</th><th style="width: 15%">Waktu</th><th>Nama Siswa</th><th style="width: 17%">Kelas</th><th style="width: 26%">Penguji</th></tr></thead>
+            <thead><tr><th style="width: 5%">No</th><th style="width: 15%">Waktu</th><th style="width: 22%">Nama Siswa</th><th style="width: 14%">Kelas</th><th style="width: 22%">Penguji</th><th style="width: 22%">Catatan</th></tr></thead>
             <tbody>
                 @foreach ($jadwal as $item)
                     <tr>
@@ -99,10 +104,16 @@
                         <td>{{ $formatNamaDokumen($item->siswa?->nama_siswa) }}</td>
                         <td class="center">{{ $item->siswa?->kelas?->nama_kelas ?? '-' }}</td>
                         <td>{{ $formatNamaDokumen($item->pembimbing?->nama_pembimbing) }}</td>
+                        <td></td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
+        <div class="attendance-summary">
+            <div>Siswa yang seharusnya hadir : <span class="manual-line"></span> siswa</div>
+            <div>Siswa hadir : <span class="manual-line"></span> siswa</div>
+            <div>Siswa tidak hadir : <span class="manual-line"></span> siswa</div>
+        </div>
         <p class="statement">Demikian berita acara ini dibuat dengan sebenarnya untuk dapat digunakan sebagaimana mestinya.</p>
     @elseif ($jenis === 'hadir-penguji')
         <table class="data">
@@ -143,9 +154,6 @@
     <div class="signature-section">
         @if ($jenis === 'berita-acara')
             <table class="signatures berita-signatures">
-                <thead>
-                    <tr><th class="signature-position">Jabatan</th><th class="signature-person">Nama dan NIP</th><th class="signature-action">Tanda Tangan</th></tr>
-                </thead>
                 <tbody>
                     <tr>
                         <td class="signature-position">1. Kepala SMK Negeri 8 Garut</td>
@@ -160,40 +168,59 @@
                         </tr>
                     @endforeach
                     <tr>
-                        <td class="signature-position">{{ $penguji->count() + 2 }}. Panitia Sidang PKL</td>
-                        <td class="signature-person"><div class="signature-name">........................................</div><div class="signature-nip">NIP. ........................................</div></td>
+                        <td class="signature-position">{{ $penguji->count() + 2 }}. Ketua Panitia Sidang PKL</td>
+                        <td class="signature-person"><div class="signature-name">{{ $namaKetuaPanitia }}</div><div class="signature-nip">NIP. {{ $nipKetuaPanitia }}</div></td>
                         <td class="signature-action"><span class="signature-action-line">........................................</span></td>
                     </tr>
                 </tbody>
             </table>
         @else
-            @php
-                $penandaTanganHadir = $penguji->values()->push(null);
-            @endphp
-            <table class="signatures attendance-signatures">
-                @foreach ($penandaTanganHadir->chunk(3) as $kelompokPenandaTangan)
+            @if ($jenis === 'hadir-penguji')
+                <table class="signatures attendance-signatures two-columns">
                     <tr>
-                        @foreach ($kelompokPenandaTangan as $itemPenandaTangan)
-                            <td>
-                                @if ($itemPenandaTangan)
-                                    <div class="signature-role">Penguji Sidang PKL{{ $loop->parent->first && $loop->parent->count === 1 ? '' : ' ' . ($loop->parent->index * 3 + $loop->index + 1) }}</div>
-                                    <div class="signature-space"></div>
-                                    <div class="signature-name">{{ $formatNamaDokumen($itemPenandaTangan->nama_pembimbing) }}</div>
-                                    <div class="signature-nip">NIP. {{ $itemPenandaTangan->nip_pembimbing ?: '........................................' }}</div>
-                                @else
-                                    <div class="signature-role">Panitia Sidang PKL</div>
-                                    <div class="signature-space"></div>
-                                    <div class="signature-name">........................................</div>
-                                    <div class="signature-nip">NIP. ........................................</div>
-                                @endif
-                            </td>
-                        @endforeach
-                        @for ($kolomKosong = $kelompokPenandaTangan->count(); $kolomKosong < 3; $kolomKosong++)
-                            <td></td>
-                        @endfor
+                        <td>
+                            <div class="signature-role">Mengetahui,<br>Kepala SMK Negeri 8 Garut</div>
+                            <div class="signature-space"></div>
+                            <div class="signature-name">{{ $sekolah?->nama_kepala_sekolah ? $formatNamaDokumen($sekolah->nama_kepala_sekolah) : '........................................' }}</div>
+                            <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
+                        </td>
+                        <td>
+                            <div class="signature-role">Ketua Panitia Sidang PKL</div>
+                            <div class="signature-space"></div>
+                            <div class="signature-name">{{ $namaKetuaPanitia }}</div>
+                            <div class="signature-nip">NIP. {{ $nipKetuaPanitia }}</div>
+                        </td>
                     </tr>
-                @endforeach
-            </table>
+                </table>
+            @else
+                @php
+                    $penandaTanganHadir = $penguji->values()->push(null);
+                @endphp
+                <table class="signatures attendance-signatures">
+                    @foreach ($penandaTanganHadir->chunk(3) as $kelompokPenandaTangan)
+                        <tr>
+                            @foreach ($kelompokPenandaTangan as $itemPenandaTangan)
+                                <td>
+                                    @if ($itemPenandaTangan)
+                                        <div class="signature-role">Penguji Sidang PKL{{ $loop->parent->first && $loop->parent->count === 1 ? '' : ' ' . ($loop->parent->index * 3 + $loop->index + 1) }}</div>
+                                        <div class="signature-space"></div>
+                                        <div class="signature-name">{{ $formatNamaDokumen($itemPenandaTangan->nama_pembimbing) }}</div>
+                                        <div class="signature-nip">NIP. {{ $itemPenandaTangan->nip_pembimbing ?: '........................................' }}</div>
+                                    @else
+                                        <div class="signature-role">Ketua Panitia Sidang PKL</div>
+                                        <div class="signature-space"></div>
+                                        <div class="signature-name">{{ $namaKetuaPanitia }}</div>
+                                        <div class="signature-nip">NIP. {{ $nipKetuaPanitia }}</div>
+                                    @endif
+                                </td>
+                            @endforeach
+                            @for ($kolomKosong = $kelompokPenandaTangan->count(); $kolomKosong < 3; $kolomKosong++)
+                                <td></td>
+                            @endfor
+                        </tr>
+                    @endforeach
+                </table>
+            @endif
         @endif
     </div>
 </body>

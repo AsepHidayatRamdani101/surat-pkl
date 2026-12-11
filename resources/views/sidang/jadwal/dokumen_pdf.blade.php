@@ -4,41 +4,68 @@
     <meta charset="UTF-8">
     <title>{{ $judul }}</title>
     <style>
-        @page { margin: 14mm 15mm; }
+        @page { margin: 8mm 10mm; }
         body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #111; }
         .header { text-align: center; border-bottom: 3px double #111; padding-bottom: 8px; margin-bottom: 16px; }
         .header h2, .header h3 { margin: 2px 0; }
         .header h2 { font-size: 16px; }
         .header h3 { font-size: 14px; }
-        .title { text-align: center; font-size: 15px; font-weight: bold; text-decoration: underline; margin: 18px 0 14px; }
-        .meta { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-        .meta td { padding: 3px 2px; vertical-align: top; }
+        .title { text-align: center; font-size: 12pt; font-weight: bold; text-decoration: underline; margin: 8px 0 7px; }
+        .meta { width: 100%; border-collapse: collapse; margin-bottom: 7px; }
+        .meta td { padding: 1.5px 2px; vertical-align: top; }
         .meta .label { width: 115px; font-weight: bold; }
         table.data { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        table.data th, table.data td { border: 1px solid #222; padding: 6px 5px; vertical-align: middle; }
+        table.data th, table.data td { border: 1px solid #222; padding: 3.5px 4px; vertical-align: middle; line-height: 1.15; }
         table.data th { background: #e9eef5; text-align: center; font-weight: bold; }
         .center { text-align: center; }
-        .signature-cell { height: 31px; }
-        .statement { line-height: 1.65; text-align: justify; margin: 12px 0; }
-        .signature-section { margin-top: 24px; page-break-inside: avoid; }
+        .signature-cell { height: 24px; }
+        .statement { line-height: 1.4; text-align: justify; margin: 6px 0; }
+        .signature-section { margin-top: 10px; page-break-inside: avoid; page-break-before: avoid; }
         .signatures { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .signatures td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 8px; }
         .signature-pre, .signature-role { font-size: 11pt; line-height: 1.25; text-align: center; }
-        .signature-pre { height: 17px; }
-        .signature-role { height: 18px; }
-        .signature-space { height: 52px; }
+        .signature-pre { height: 15px; }
+        .signature-role { height: 16px; }
+        .signature-space { height: 34px; }
         .signature-name { display: block; margin: 0; padding: 0; font-size: 11pt; font-weight: bold; line-height: 1.15; text-decoration: underline; overflow-wrap: break-word; }
         .signature-nip { margin: 0; padding: 0; font-size: 10pt; line-height: 1.15; white-space: nowrap; }
         .small { font-size: 10pt; }
     </style>
 </head>
 <body>
+    @php
+        $formatNamaDokumen = function ($value) {
+            $value = trim((string) $value);
+            if ($value === '') return '-';
+
+            $parts = array_map('trim', explode(',', $value));
+            $nama = array_shift($parts);
+            $kata = preg_split('/\s+/u', $nama, -1, PREG_SPLIT_NO_EMPTY);
+            $kata = array_map(function ($item) {
+                if (preg_match('/^[A-Z](?:\.[A-Z])+\.?$/i', $item)) return strtoupper($item);
+                return mb_convert_case(mb_strtolower($item, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+            }, $kata);
+
+            if (count($kata) >= 3) {
+                $kata = array_merge(array_slice($kata, 0, 2), array_map(
+                    fn ($item) => mb_strtoupper(mb_substr(rtrim($item, '.'), 0, 1, 'UTF-8'), 'UTF-8') . '.',
+                    array_slice($kata, 2)
+                ));
+            }
+
+            $gelar = collect($parts)->filter()->map(function ($item) {
+                return rtrim(trim($item), '.') . '.';
+            })->implode(', ');
+
+            return implode(' ', $kata) . ($gelar !== '' ? ', ' . $gelar : '');
+        };
+    @endphp
     @include('partials.kop_surat_default', [
         'kopLogo' => public_path('LogoJabar.png'),
         'kopCenterWithPage' => true,
         'kopOuterStyle' => 'margin-top: 0;',
-        'kopLogoWidth' => 82,
-        'kopHrStyle' => 'margin-top: 8px; border: 1px solid #111827;',
+        'kopLogoWidth' => 68,
+        'kopHrStyle' => 'margin-top: 3px; margin-bottom: 3px; border: 1px solid #111827;',
     ])
 
     <div class="title">{{ strtoupper($judul) }}</div>
@@ -63,9 +90,9 @@
                     <tr>
                         <td class="center">{{ $loop->iteration }}</td>
                         <td class="center">{{ substr((string) $item->jam_mulai, 0, 5) }}–{{ substr((string) $item->jam_selesai, 0, 5) }}</td>
-                        <td>{{ $item->siswa?->nama_siswa ?? '-' }}</td>
+                        <td>{{ $formatNamaDokumen($item->siswa?->nama_siswa) }}</td>
                         <td class="center">{{ $item->siswa?->kelas?->nama_kelas ?? '-' }}</td>
-                        <td>{{ $item->pembimbing?->nama_pembimbing ?? '-' }}</td>
+                        <td>{{ $formatNamaDokumen($item->pembimbing?->nama_pembimbing) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -78,7 +105,7 @@
                 @foreach ($penguji as $item)
                     <tr>
                         <td class="center signature-cell">{{ $loop->iteration }}</td>
-                        <td>{{ $item->nama_pembimbing }}</td>
+                        <td>{{ $formatNamaDokumen($item->nama_pembimbing) }}</td>
                         <td class="center">{{ $item->nip_pembimbing ?: '-' }}</td>
                         <td>{{ $item->jabatan_pembimbing ?: 'Penguji Sidang' }}</td>
                         <td></td>
@@ -98,7 +125,7 @@
                         <td class="center signature-cell">{{ $loop->iteration }}</td>
                         <td class="center">{{ substr((string) $item->jam_mulai, 0, 5) }}–{{ substr((string) $item->jam_selesai, 0, 5) }}</td>
                         <td class="center">{{ $item->siswa?->nis ?? '-' }}</td>
-                        <td>{{ $item->siswa?->nama_siswa ?? '-' }}</td>
+                        <td>{{ $formatNamaDokumen($item->siswa?->nama_siswa) }}</td>
                         <td class="center">{{ $item->siswa?->kelas?->nama_kelas ?? '-' }}</td>
                         <td></td>
                     </tr>
@@ -114,14 +141,14 @@
                     <div class="signature-pre">Mengetahui,</div>
                     <div class="signature-role">Kepala SMK Negeri 8 Garut</div>
                     <div class="signature-space"></div>
-                    <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ?? '........................................' }}</span>
+                    <span class="signature-name">{{ $sekolah?->nama_kepala_sekolah ? $formatNamaDokumen($sekolah->nama_kepala_sekolah) : '........................................' }}</span>
                     <div class="signature-nip">NIP. {{ $sekolah?->nip_kepala_sekolah ?? '........................................' }}</div>
                 </td>
                 <td>
                     <div class="signature-pre">&nbsp;</div>
                     <div class="signature-role">Penguji Sidang PKL</div>
                     <div class="signature-space"></div>
-                    <span class="signature-name">{{ $penguji->first()?->nama_pembimbing ?? '........................................' }}</span>
+                    <span class="signature-name">{{ $penguji->first()?->nama_pembimbing ? $formatNamaDokumen($penguji->first()->nama_pembimbing) : '........................................' }}</span>
                     <div class="signature-nip">NIP. {{ $penguji->first()?->nip_pembimbing ?: '........................................' }}</div>
                 </td>
                 <td>

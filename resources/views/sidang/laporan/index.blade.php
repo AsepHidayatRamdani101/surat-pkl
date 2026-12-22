@@ -91,6 +91,7 @@
 
 @section('js')
     @include('sweetalert::alert')
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         $(function () {
             const form = document.getElementById('formUploadLaporan');
@@ -99,15 +100,29 @@
             const progressWrap = $('#uploadProgressWrap');
             const progressBar = $('#uploadProgressBar');
             const progressLabel = $('#uploadProgressLabel');
-            const progressPercent = $('#uploadProgressPercent');
-            const maxBytes = 20 * 1024 * 1024;
+             const progressPercent = $('#uploadProgressPercent');
+             const maxBytes = 20 * 1024 * 1024;
+             let uploadFinished = false;
+             const uploadButtonText = '<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}';
+
+             function resetUploadUi() {
+                 button.prop('disabled', false).html(uploadButtonText);
+             }
+
+             function reloadAfterSuccess() {
+                 form.reset();
+                 window.location.reload();
+             }
 
             function showError(message) {
                 Swal.fire({ icon: 'error', title: 'Upload gagal', text: message });
             }
 
             function validationMessage(xhr) {
-                const response = xhr.responseJSON || {};
+                 let response = xhr.responseJSON || {};
+                 if (!Object.keys(response).length && xhr.responseText) {
+                     try { response = JSON.parse(xhr.responseText); } catch (error) { /* gunakan pesan umum */ }
+                 }
                 if (response.errors) {
                     return Object.values(response.errors).flat().join('\n');
                 }
@@ -135,7 +150,8 @@
                 progressLabel.text('Mengupload berkas...');
                 button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Mengupload...');
 
-                xhr.open('POST', form.action, true);
+                 xhr.open('POST', form.action, true);
+                 xhr.timeout = 120000;
                 xhr.setRequestHeader('Accept', 'application/json');
                 xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
                 xhr.upload.addEventListener('progress', function (progressEvent) {
@@ -146,15 +162,17 @@
                     progressLabel.text(percent >= 100 ? 'Memproses berkas...' : 'Mengupload berkas...');
                 });
                  xhr.onload = function () {
-                     button.prop('disabled', false).html('<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}');
+                     if (uploadFinished) return;
                      if (xhr.status >= 200 && xhr.status < 300) {
+                         uploadFinished = true;
                          // Request sudah diterima dan disimpan server. Pastikan UI
                          // menampilkan selesai meskipun event progress terakhir
                          // belum sempat mencapai 100%.
                          progressBar.removeClass('progress-bar-animated').addClass('bg-success').css('width', '100%').text('100%');
                          progressPercent.text('100%');
                          progressLabel.text('Upload berhasil. Memuat ulang halaman...');
-                         Swal.fire({
+                         const successPopup = (window.Swal && typeof window.Swal.fire === 'function')
+                             ? window.Swal.fire({
                              icon: 'success',
                              title: 'Upload Berhasil',
                              text: 'Laporan PKL berhasil diupload.',
@@ -162,17 +180,33 @@
                              timerProgressBar: true,
                              showConfirmButton: false,
                              allowOutsideClick: false,
-                         }).then(() => window.location.reload());
-                    } else {
-                        progressWrap.addClass('d-none');
-                        showError(validationMessage(xhr));
-                    }
-                };
-                xhr.onerror = function () {
-                    button.prop('disabled', false).html('<i class="fas fa-upload mr-1"></i> {{ $laporan ? 'Upload Ulang Laporan' : 'Upload Laporan' }}');
-                    progressWrap.addClass('d-none');
-                    showError('Koneksi terputus saat mengupload. Periksa jaringan dan coba kembali.');
-                };
+                         })
+                             : Promise.resolve();
+                         successPopup.then(reloadAfterSuccess);
+                     } else {
+                         resetUploadUi();
+                         progressWrap.addClass('d-none');
+                         showError(validationMessage(xhr));
+                     }
+                 };
+                 xhr.onerror = function () {
+                     if (uploadFinished) return;
+                     resetUploadUi();
+                     progressWrap.addClass('d-none');
+                     showError('Koneksi terputus saat mengupload. Periksa jaringan dan coba kembali.');
+                 };
+                 xhr.ontimeout = function () {
+                     if (uploadFinished) return;
+                     resetUploadUi();
+                     progressWrap.addClass('d-none');
+                     showError('Upload membutuhkan waktu terlalu lama. Periksa koneksi dan coba kembali.');
+                 };
+                 xhr.onabort = function () {
+                     if (uploadFinished) return;
+                     resetUploadUi();
+                     progressWrap.addClass('d-none');
+                     showError('Upload dibatalkan. Silakan coba kembali.');
+                 };
                 xhr.send(formData);
             });
         });
